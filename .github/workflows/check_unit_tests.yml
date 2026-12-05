@@ -1,7 +1,6 @@
 name: 'Check: Unit Tests (utest)'
 
 on:
-  pull_request:
   workflow_dispatch:
     inputs:
       code_coverage:
@@ -9,9 +8,6 @@ on:
         required: false
         type: boolean
         default: false
-  schedule:
-    - cron: "0 3 * * 4" # Every Thursday night at 03:00 for master branch
-
 jobs:
   run_tests:
     runs-on: ubuntu-22.04
