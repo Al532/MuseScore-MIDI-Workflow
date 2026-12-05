@@ -40,7 +40,9 @@
 #include "engraving/dom/note.h"
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/segment.h"
+#include "engraving/dom/tie.h"
 #include "engraving/dom/tremolosinglechord.h"
+#include "engraving/dom/tuplet.h"
 #include "engraving/internal/qmimedataadapter.h"
 
 #include "utils/scorerw.h"
@@ -745,6 +747,143 @@ TEST_F(Engraving_NoteTests, midiChordSelectionSupportsRespellingAndDeletion)
     EXPECT_EQ(pastedNotes[0]->pitch(), 61);
     EXPECT_EQ(pastedNotes[1]->pitch(), 66);
     EXPECT_EQ(pastedNotes[2]->pitch(), 70);
+}
+
+TEST_F(Engraving_NoteTests, stepTimeTieIntoFirstTripletRest)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+    ASSERT_TRUE(score);
+
+    InputState& input = score->inputState();
+    input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+    input.setDuration(DurationType::V_QUARTER);
+    input.setNoteEntryMode(true);
+
+    score->startCmd(TranslatableString::untranslatable("Enter source chord"));
+    Note* lower = score->addMidiPitch(61, false, false);
+    Note* upper = score->addMidiPitch(66, true, false);
+    if (upper) {
+        upper->undoChangeProperty(Pid::TUNING, 15.0);
+    }
+    score->endCmd();
+    ASSERT_TRUE(lower && upper);
+
+    const Fraction tripletStart(1, 4);
+    ChordRest* rest = score->findCR(tripletStart, 0);
+    ASSERT_TRUE(rest && rest->isRest());
+    score->startCmd(TranslatableString::untranslatable("Enter triplet"));
+    score->changeCRlen(rest, DurationType::V_QUARTER);
+    Tuplet* triplet = score->addTuplet(score->findCR(tripletStart, 0), Fraction(3, 2), TupletNumberType::SHOW_NUMBER,
+                                      TupletBracketType::AUTO_BRACKET);
+    score->endCmd();
+    ASSERT_TRUE(triplet);
+    ASSERT_EQ(triplet->elements().size(), 3);
+    ASSERT_TRUE(triplet->elements().front()->isRest());
+    ASSERT_EQ(score->selection().element(), triplet->elements().front());
+    const DurationElement* secondRest = triplet->elements()[1];
+    const DurationElement* thirdRest = triplet->elements()[2];
+
+    // The chosen input duration differs from the rest's written value.
+    input.setDuration(DurationType::V_16TH);
+    score->cmdAddTie();
+
+    for (bool afterRedo : { false, true }) {
+        if (afterRedo) {
+            score->undoRedo(true, nullptr);
+            ASSERT_TRUE(triplet->elements().front()->isRest());
+            EXPECT_FALSE(lower->tieFor());
+            EXPECT_FALSE(upper->tieFor());
+            score->undoRedo(false, nullptr);
+        }
+
+        ASSERT_EQ(triplet->elements().size(), 3);
+        ASSERT_TRUE(triplet->elements().front()->isChord());
+        const Chord* continuation = toChord(triplet->elements().front());
+        EXPECT_EQ(continuation->tick(), tripletStart);
+        EXPECT_EQ(continuation->durationType(), TDuration(DurationType::V_EIGHTH));
+        EXPECT_EQ(continuation->actualTicks(), Fraction(1, 12));
+        EXPECT_EQ(triplet->elements()[1], secondRest);
+        EXPECT_EQ(triplet->elements()[2], thirdRest);
+        ASSERT_EQ(continuation->notes().size(), 2);
+        for (const Note* source : { lower, upper }) {
+            ASSERT_TRUE(source->tieFor());
+            const Note* target = source->tieFor()->endNote();
+            ASSERT_TRUE(target);
+            EXPECT_EQ(target->chord(), continuation);
+            EXPECT_EQ(target->pitch(), source->pitch());
+            EXPECT_EQ(target->tpc1(), source->tpc1());
+            EXPECT_EQ(target->tpc2(), source->tpc2());
+            EXPECT_DOUBLE_EQ(target->tuning(), source->tuning());
+            EXPECT_EQ(target->tieBack(), source->tieFor());
+        }
+        EXPECT_EQ(score->selection().noteList(), continuation->notes());
+        EXPECT_EQ(input.tick(), secondRest->tick());
+        EXPECT_EQ(input.duration(), TDuration(DurationType::V_16TH));
+        EXPECT_TRUE(input.noteEntryMode());
+    }
+}
+
+TEST_F(Engraving_NoteTests, stepTimeForwardTieUsesInputDuration)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+    ASSERT_TRUE(score);
+    InputState& input = score->inputState();
+    input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+    input.setDuration(DurationType::V_QUARTER);
+    input.setNoteEntryMode(true);
+
+    score->startCmd(TranslatableString::untranslatable("Enter source note"));
+    Note* source = score->addMidiPitch(60, false, false);
+    score->endCmd();
+    ASSERT_TRUE(source);
+    ASSERT_EQ(score->selection().element(), source);
+    ASSERT_TRUE(input.cr() && input.cr()->isRest());
+
+    input.setDuration(DurationType::V_EIGHTH);
+    score->cmdAddTie();
+
+    ASSERT_TRUE(source->tieFor() && source->tieFor()->endNote());
+    const Chord* continuation = source->tieFor()->endNote()->chord();
+    EXPECT_EQ(continuation->tick(), Fraction(1, 4));
+    EXPECT_EQ(continuation->durationType(), TDuration(DurationType::V_EIGHTH));
+}
+
+TEST_F(Engraving_NoteTests, stepTimeTieIntoMeasureRestRequiresAdjacentChord)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+    ASSERT_TRUE(score);
+    InputState& input = score->inputState();
+    input.setNoteEntryMode(true);
+    input.setDuration(DurationType::V_WHOLE);
+    ChordRest* firstRest = score->findCR(Fraction(0, 1), 0);
+    ASSERT_TRUE(firstRest && firstRest->isRest());
+    score->select(firstRest);
+    score->cmdAddTie();
+    ASSERT_EQ(input.cr(), firstRest);
+
+    score->startCmd(TranslatableString::untranslatable("Enter source note"));
+    Note* source = score->addMidiPitch(60, false, false);
+    score->endCmd();
+    ASSERT_TRUE(source);
+
+    ChordRest* thirdRest = score->findCR(Fraction(2, 1), 0);
+    ASSERT_TRUE(thirdRest && thirdRest->isRest());
+    score->select(thirdRest);
+    score->cmdAddTie();
+    ASSERT_EQ(input.cr(), thirdRest);
+    ASSERT_FALSE(source->tieFor());
+
+    ChordRest* secondRest = score->findCR(Fraction(1, 1), 0);
+    ASSERT_TRUE(secondRest && secondRest->isRest());
+    score->select(secondRest);
+    input.setDuration(DurationType::V_QUARTER);
+    score->cmdAddTie();
+
+    ASSERT_TRUE(source->tieFor() && source->tieFor()->endNote());
+    const Chord* continuation = source->tieFor()->endNote()->chord();
+    EXPECT_EQ(continuation->tick(), Fraction(1, 1));
+    EXPECT_EQ(continuation->durationType(), TDuration(DurationType::V_WHOLE));
+    EXPECT_EQ(input.cr(), thirdRest);
 }
 
 TEST_F(Engraving_NoteTests, tpcDegrees)

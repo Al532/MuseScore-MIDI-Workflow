@@ -21,6 +21,7 @@
  */
 
 #include <map>
+#include <numeric>
 #include <set>
 
 #include "../dom/accidental.h"
@@ -2104,8 +2105,113 @@ static Tie* createAndAddTie(Note* startNote, Note* endNote)
     return tie;
 }
 
+static void tieIntoRest(Score* score, Rest* rest)
+{
+    const track_idx_t track = rest->track();
+    Measure* measure = rest->measure();
+    if (rest->isGap() || rest->generated() || measure->isMeasureRepeatGroup(rest->staffIdx())) {
+        return;
+    }
+
+    const Fraction tick = rest->tick();
+    const Segment* previousSegment = rest->segment()->prev1WithElemsOnTrack(track, SegmentType::ChordRest);
+    const EngravingItem* previous = previousSegment ? previousSegment->element(track) : nullptr;
+    if (!previous || !previous->isChord() || toChord(previous)->endTick() != tick
+        || !segmentsAreAdjacent(previousSegment, rest->segment())) {
+        return;
+    }
+
+    const Chord* source = toChord(previous);
+    const auto& sourceNotes = source->notes();
+    // Keep ties that already leave this chord, including ties to another voice or to a repeat.
+    if (sourceNotes.empty() || std::any_of(sourceNotes.begin(), sourceNotes.end(), [](const Note* note) { return note->tieFor(); })) {
+        return;
+    }
+
+    const TDuration restDuration = rest->durationType();
+    if (!restDuration.isValid()) {
+        return;
+    }
+    // A measure rest can represent a value that takes several tied chords to write.
+    const auto durations = restDuration.isMeasure() ? toDurationList(rest->ticks(), /*useDots*/ true)
+                                                    : std::vector<TDuration> { restDuration };
+    const Fraction totalDuration = std::accumulate(durations.begin(), durations.end(), Fraction(0, 1),
+                                                   [](Fraction total, const TDuration& d) { return total + d.fraction(); });
+    if (totalDuration.isZero() || totalDuration != rest->ticks()) {
+        return;
+    }
+
+    score->startCmd(TranslatableString("undoableAction", "Add tie"));
+    const auto lyrics = rest->lyrics();
+    Tuplet* tuplet = rest->tuplet();
+    score->undoRemoveElement(rest);
+
+    std::vector<Note*> previousNotes = sourceNotes;
+    Chord* chord = nullptr;
+    Fraction nextTick = tick;
+    for (const TDuration& duration : durations) {
+        chord = Factory::createChord(score->dummy()->segment());
+        chord->setTrack(track);
+        chord->setDurationType(duration);
+        chord->setTicks(duration.fraction());
+        chord->setTuplet(tuplet);
+        chord->setStaffMove(source->staffMove());
+        chord->setStemDirection(source->stemDirection());
+
+        std::vector<Note*> notes;
+        notes.reserve(sourceNotes.size());
+        for (const Note* sourceNote : sourceNotes) {
+            Note* note = Factory::createNote(chord);
+            note->setTrack(track);
+            note->setNval(sourceNote->noteVal(), nextTick);
+            note->setCentOffset(sourceNote->centOffset());
+            note->setTuning(sourceNote->tuning());
+            chord->add(note);
+            notes.push_back(note);
+        }
+        score->undoAddCR(chord, measure, nextTick);
+        for (size_t i = 0; i < notes.size(); ++i) {
+            createAndAddTie(previousNotes[i], notes[i]);
+        }
+        if (nextTick == tick) {
+            for (Lyrics* lyric : lyrics) {
+                score->undoChangeParent(lyric, chord, chord->staffIdx());
+            }
+        }
+        previousNotes = std::move(notes);
+        nextTick = chord->endTick();
+    }
+
+    InputState& input = score->inputState();
+    if (Slur* slur = input.slur(); slur && slur->startElement() && slur->track2() == track && slur->tick() <= tick) {
+        if (slur->endElement() == slur->startElement() && !slur->spannerSegments().empty()) {
+            slur->frontSegment()->reset();
+        }
+        slur->undoChangeProperty(Pid::SPANNER_TICKS, chord->tick() - slur->tick());
+        score->undoChangeSpannerElements(slur, slur->startElement(), chord);
+    }
+
+    score->selectChordNotes(chord->upNote());
+    score->setPlayNote(true);
+    score->setPlayChord(true);
+    input.moveToNextInputPos();
+    score->endCmd();
+}
+
 void Score::cmdAddTie(bool addToChord)
 {
+    const auto method = m_is.noteEntryMethod();
+    if (noteEntryMode() && !addToChord
+        && (method == NoteEntryMethod::BY_NOTE_NAME || method == NoteEntryMethod::BY_DURATION || method == NoteEntryMethod::RHYTHM)) {
+        ChordRest* cr = m_is.cr();
+        // After note entry, the cursor can already be on a rest while the note is still selected.
+        // Keep the forward tie in that case, using the duration chosen for entry.
+        if (cr && cr->isRest() && selection().element() == cr) {
+            tieIntoRest(this, toRest(cr));
+            return;
+        }
+    }
+
     std::vector<Note*> noteList = cmdTieNoteList(selection(), noteEntryMode());
     if (noteList.empty()) {
         LOGD("no notes selected");
