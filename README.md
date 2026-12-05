@@ -1,90 +1,19 @@
-# ![MuseScore Studio](share/icons/musescore_logo_full.png)
+# MuseScore MIDI Workflow
 
-Music notation and composition software
+Un fork personnel de **MuseScore Studio 4.7.8** pour fluidifier la saisie pas à pas avec un clavier MIDI. J’y ai retrouvé quelques gestes auxquels j’étais habitué dans Sibelius, comme pouvoir agir sur tout l’accord juste après l’avoir saisi ou prolonger une note en posant une liaison de prolongation sur un silence.
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
-[![Coverage](https://s3.us-east-1.amazonaws.com/extensions.musescore.org/test/code_coverage/coverage_badge.svg?)](https://github.com/musescore/MuseScore/actions/workflows/check_unit_tests.yml)
+## Ce qui change par rapport à MuseScore Studio 4.7.8
 
-MuseScore Studio is an open source and free music notation software. For support, contribution, and bug reports visit MuseScore.org. Fork and make pull requests!
+- **Graphie enharmonique à la saisie.** Le fork choisit comment écrire les notes jouées en tenant compte de l’armure, de la mélodie voisine et des intervalles de l’accord. Pour les instruments transpositeurs, il calcule séparément la graphie en sons réels et en sons écrits. Maintenir **Maj** pour compléter un accord conserve la graphie des notes déjà écrites.
+- **Sélection de l’accord entier.** Après avoir saisi un accord, toutes ses notes restent sélectionnées même si le curseur avance. Tu peux immédiatement changer leur graphie, les copier ou les supprimer ensemble.
+- **Liaison de prolongation vers un silence.** En mode de saisie pas à pas, sélectionne un silence qui suit immédiatement une note ou un accord dans la même voix, puis utilise la commande de liaison de prolongation. Le fork prolonge la note ou l’accord sur la durée du silence.
+- **Correction enharmonique selon l’affichage.** En sons réels, le raccourci principal modifie les deux graphies. En sons écrits, il modifie la graphie écrite. Le menu **Outils → Graphie enharmonique** et les préférences de saisie permettent de choisir le comportement.
+- **Altérations de précaution personnalisables.** Dans **Format → Style → Altérations**, règle le nombre de mesures prises en compte et l’affichage des parenthèses. Tu peux masquer un rappel automatique sur une note avec **Suppr**, puis le rétablir dans les propriétés de la tête de note. Le choix est enregistré dans la partition.
 
-## Features
+## Compiler et tester
 
-- WYSIWYG design, notes are entered on a "virtual notepaper"
-- TrueType font(s) for printing & display allows for high quality scaling to all sizes
-- Easy & fast note entry
-- Many editing functions
-- MusicXML import/export
-- MIDI (SMF) import/export
-- MEI import/export
-- MuseData import
-- MIDI input for note entry
-- Integrated sequencer and software synthesizer to play the score
-- Print or create PDF files
+Le guide du fork explique comment lancer les tests de gravure, générer un ZIP portable Windows avec GitHub Actions et vérifier les changements sur une partition. [Guide de compilation et de test](docs/personal.md)
 
-## More info
+Le projet est distribué sous licence GPL v3. La version officielle qui sert de base est MuseScore Studio 4.7.8. [Licence](LICENSE.txt) · [Publication officielle](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
 
-- [MuseScore Homepage](https://musescore.org)
-- [MuseScore Git workflow instructions](https://musescore.org/en/developers-handbook/git-workflow)
-- [How to compile MuseScore?](https://github.com/musescore/MuseScore/wiki/Set-up-developer-environment)
-
-## License
-
-MuseScore Studio is licensed under GPL version 3.0. See [license file](https://github.com/musescore/MuseScore/blob/master/LICENSE.txt) in the same directory.
-
-## Packages
-
-See [Code Structure on Wiki](https://github.com/musescore/MuseScore/wiki/CodeStructure)
-
-## Building
-
-**Read the [Compilation section](https://github.com/musescore/MuseScore/wiki/Set-up-developer-environment) of the [MuseScore Wiki](https://github.com/musescore/MuseScore/wiki) for a complete build walkthrough and a list of dependencies.**
-
-### Getting sources
-
-If using git to download repo of entire code history, type:
-
-    git clone https://github.com/musescore/MuseScore.git
-    cd MuseScore
-
-Otherwise, you can just download the latest source release tarball from the [Releases page](https://github.com/musescore/MuseScore/releases), and then from your download directory type:
-
-    tar xzf MuseScore-x.x.x.tar.gz
-    cd MuseScore-x.x.x
-
-### Release Build
-
-To compile MuseScore Studio for release, type:
-
-    cmake -P build.cmake -DCMAKE_BUILD_TYPE=Release
-
-If something goes wrong, append the word "clean" to the above command to delete the build subdirectory:
-
-    cmake -P build.cmake -DCMAKE_BUILD_TYPE=Release clean
-
-Then try running the first command again.
-
-### Running
-
-To start MuseScore Studio, type:
-
-    cmake -P build.cmake -DCMAKE_BUILD_TYPE=Release run
-
-Or run the compiled executable directly.
-
-### Debug Build
-
-A debug version can be built and run by replacing `-DCMAKE_BUILD_TYPE=Release`
-with `-DCMAKE_BUILD_TYPE=Debug` in the above commands.
-
-If you omit the `-DCMAKE_BUILD_TYPE` option entirely then `RelWithDebInfo` is
-used by default, as it provides a useful compromise between Release and Debug.
-
-### Testing
-
-See the [Unit tests section](https://github.com/musescore/MuseScore/wiki/Unit-tests) of the [MuseScore Wiki](https://github.com/musescore/MuseScore/wiki) for instructions on how to run the test suite.
-
-### Code Formatting
-
-Run `./hooks/install.sh` to install a pre-commit hook that will format your staged files. Requires that you install `uncrustify`.
-
-If you have problems, please report them. To uninstall, run `./hooks/uninstall.sh`.
+Le travail sur la graphie des accords MIDI fait aussi l’objet d’une contribution au projet officiel. [Pull request MuseScore #35907](https://github.com/musescore/MuseScore/pull/35907)

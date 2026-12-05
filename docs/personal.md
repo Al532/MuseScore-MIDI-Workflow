@@ -1,6 +1,6 @@
 # MuseScore personnel
 
-`personal` suit la version stable officielle `v4.7.8` et contient les ajouts du fork. Les branches MIDI historiques servent de référence pour les changements d'origine.
+`main` suit la version stable officielle `v4.7.8` et contient les ajouts du fork. Leur présentation se trouve dans le [README](../README.md).
 
 ## Utiliser les ajouts
 
@@ -11,15 +11,15 @@
 
 ## Faire évoluer la branche
 
-Travaille sur une branche courte créée depuis `personal` et garde un commit par changement cohérent. Après validation, avance `personal` par fast-forward. Cette méthode permet de tester une mise à jour et de retrouver le dernier build utilisable.
+Travaille sur une branche courte créée depuis `main` et garde un commit par changement cohérent. Après validation, avance `main` par fast-forward. Cette méthode permet de tester une mise à jour et de retrouver le dernier build utilisable.
 
 Pour passer à une prochaine version stable, remplace `vX.Y.Z` par le tag publié par le dépôt officiel. Le remote `upstream` se configure une fois par clone.
 
 ```sh
 git remote add upstream https://github.com/musescore/MuseScore.git
 git fetch upstream --tags
-git switch personal
-git pull --ff-only origin personal
+git switch main
+git pull --ff-only origin main
 git switch -c update/vX.Y.Z
 git merge --no-ff vX.Y.Z
 ```
@@ -27,9 +27,9 @@ git merge --no-ff vX.Y.Z
 Après résolution des éventuels conflits et validation du build, applique la mise à jour.
 
 ```sh
-git switch personal
+git switch main
 git merge --ff-only update/vX.Y.Z
-git push origin personal
+git push origin main
 ```
 
 ## Tester et récupérer un build
