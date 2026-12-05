@@ -2,6 +2,8 @@
 
 A personal fork of **MuseScore Studio 4.7.8** for step-time entry with a MIDI keyboard.
 
+I’m a vibe coder, and my code changes get no human review. This fork lets me put my energy into improving my own workflow and iterate quickly, independently of upstream approval and MuseScore’s official release process.
+
 ## Highlights
 
 - **Automatic, context-aware spelling for notes and chords.** As you enter notes on a MIDI keyboard, MuseScore chooses how to spell them using the key signature, nearby melody, and the intervals within each chord.
