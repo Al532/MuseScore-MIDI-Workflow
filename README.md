@@ -5,16 +5,14 @@ A personal fork of **MuseScore Studio 4.7.8** for step-time entry with a MIDI ke
 ## Highlights
 
 - **Automatic, context-aware spelling for notes and chords.** As you enter notes on a MIDI keyboard, MuseScore chooses how to spell them using the key signature, nearby melody, and the intervals within each chord.
-- **Improved enharmonic respelling.** Press **J**, the default shortcut, to cycle through enharmonic spellings while preserving the sounding pitch. In concert-pitch view, it updates both concert and written spellings. In transposed view, it updates only the written spelling.
+- **Improved enharmonic respelling.** Press **J** to cycle through enharmonic spellings. The most relevant alternatives always come before double sharps and double flats.
 - **Customizable courtesy accidentals.** Set how many measures automatic reminders look back, choose whether to show them in parentheses, and override individual reminders. Per-note overrides are saved with the score.
 
 ## More workflow improvements
 
-- For transposing instruments, MIDI entry chooses concert and written spellings separately.
-- Hold **Shift** to add notes to an existing chord while preserving the spelling of the notes already entered.
+- By default, pressing **J** in transposed view leaves the concert-pitch spelling intact, preventing accidental overwrites.
 - After entering a chord, you can respell, copy, or delete it as a whole even after the input cursor advances.
-- During step-time entry, apply a tie to a selected rest to extend the note or chord immediately before it in the same voice.
-- Choose how the respelling command handles concert and written pitch in **Tools → Enharmonic spelling** and the note input preferences.
+- Apply a tie to a selected rest to extend the preceding note or chord in the same voice. This lets you tie into a triplet without leaving note input mode.
 
 ## Build and test
 
