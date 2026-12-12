@@ -677,6 +677,68 @@ TEST_F(Engraving_NoteTests, keyboardChordInputSelectsAllNotes)
     EXPECT_EQ(input.tick(), Fraction(1, 4));
 }
 
+TEST_F(Engraving_NoteTests, midiSymmetricChordsKeepCommonToneSpelling)
+{
+    struct Example {
+        std::vector<int> preceding;
+        std::vector<int> pitches;
+        std::vector<int> expected;
+        int correction; // Index of the manual change, or -1 for automatic spelling.
+    };
+    const Example examples[] = {
+        { { 54, 57, 64 }, { 54, 57, 63 }, { Tpc::TPC_F_S, Tpc::TPC_A, Tpc::TPC_E_B }, 2 },
+        // A to G sharp wins over A to A flat even though D-F-A flat is more compact.
+        { { 53, 57, 62 }, { 53, 56, 62 }, { Tpc::TPC_F, Tpc::TPC_G_S, Tpc::TPC_D }, -1 },
+        // Moving E down to D sharp must not turn the stationary C into B sharp.
+        { { 52, 54, 60 }, { 51, 54, 60 }, { Tpc::TPC_D_S, Tpc::TPC_F_S, Tpc::TPC_C }, -1 },
+        { { 54, 57, 60 }, { 54, 57, 60, 63 }, { Tpc::TPC_F_S, Tpc::TPC_A, Tpc::TPC_C, Tpc::TPC_E_B }, 3 },
+        { { 48, 52, 55 }, { 48, 52, 56 }, { Tpc::TPC_C, Tpc::TPC_E, Tpc::TPC_A_B }, 2 }
+    };
+    for (const Example& example : examples) {
+        SCOPED_TRACE(example.pitches.front());
+        std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+        ASSERT_TRUE(score);
+        score->startCmd(TranslatableString::untranslatable("Repeat corrected MIDI chord"));
+        KeySigEvent key;
+        key.setConcertKey(Key::G);
+        score->undoChangeKeySig(score->staff(0), Fraction(0, 1), key);
+        InputState& input = score->inputState();
+        input.setTrack(0);
+        input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+        input.setDuration(DurationType::V_EIGHTH);
+        input.setNoteEntryMode(true);
+
+        const auto enterChord = [&](const std::vector<int>& pitches) {
+            Note* last = nullptr;
+            for (int pitch : pitches) {
+                last = score->addMidiPitch(pitch, last != nullptr, false, true);
+                if (!last) {
+                    break;
+                }
+            }
+            return last;
+        };
+        ASSERT_TRUE(enterChord(example.preceding));
+        for (int repeat = 0; repeat < 4; ++repeat) {
+            SCOPED_TRACE(repeat);
+            Note* last = enterChord(example.pitches);
+            ASSERT_TRUE(last);
+            const auto& notes = last->chord()->notes();
+            ASSERT_EQ(notes.size(), example.expected.size());
+            if (repeat == 0 && example.correction >= 0) {
+                Note* corrected = notes[example.correction];
+                const int spelling = example.expected[example.correction];
+                score->undoChangePitch(corrected, corrected->pitch(), spelling, spelling);
+            }
+            for (size_t i = 0; i < notes.size(); ++i) {
+                EXPECT_EQ(notes[i]->tpc1(), example.expected[i]);
+                EXPECT_EQ(notes[i]->tpc2(), example.expected[i]);
+            }
+        }
+        score->endCmd();
+    }
+}
+
 TEST_F(Engraving_NoteTests, midiChordSelectionSupportsRespellingAndDeletion)
 {
     std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
