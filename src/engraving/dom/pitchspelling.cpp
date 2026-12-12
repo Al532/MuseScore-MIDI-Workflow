@@ -26,6 +26,7 @@
 
 #include "pitchspelling.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
@@ -767,9 +768,10 @@ static int enharmonicClass(int tpc)
     return (tpc % TPC_DELTA_ENHARMONIC + TPC_DELTA_ENHARMONIC) % TPC_DELTA_ENHARMONIC;
 }
 
-static std::optional<int> chordSpellingWindow(const std::vector<ChordSpellingPitch>& pitches, Key key,
-                                              int homonymPenalty, double keyInfluence,
-                                              const Chord* previous, const Chord* next, bool concertPitch)
+static std::vector<int> chordSpellingWindows(const std::vector<ChordSpellingPitch>& pitches, Key key,
+                                             int homonymPenalty, double keyInfluence,
+                                             const Chord* previous, const Chord* next, bool concertPitch,
+                                             const std::vector<int>& origin)
 {
     std::array<bool, TPC_DELTA_ENHARMONIC> present {};
     for (const auto& pitch : pitches) {
@@ -807,7 +809,16 @@ static std::optional<int> chordSpellingWindow(const std::vector<ChordSpellingPit
 
     const double keyTarget = double(Tpc::TPC_D) + int(key) * keyInfluence;
     using Harmony = std::tuple<int, int, int>;
-    std::optional<std::tuple<Harmony, double, int, double, int> > best;
+    struct Window {
+        Harmony harmony;
+        double melody;
+        int cost;
+        int changes;
+        double keyDistance;
+        int start;
+    };
+    int minCost = std::numeric_limits<int>::max();
+    std::vector<Window> ranked;
     for (int start = Tpc::TPC_F_B; start <= Tpc::TPC_B_S; ++start) {
         if (!present[enharmonicClass(start)]) {
             continue;
@@ -834,9 +845,6 @@ static std::optional<int> chordSpellingWindow(const std::vector<ChordSpellingPit
         const int originalCost = end - start + homonyms * homonymPenalty;
         const Harmony harmonicCost { spellingChanges(previous, start), spellingChanges(next, start),
                                      diminished && count == 3 ? 9 : originalCost };
-        if (best && harmonicCost > std::get<0>(*best)) {
-            continue;
-        }
 
         double melodicCost = 0.0;
         for (const auto& pitch : pitches) {
@@ -844,16 +852,82 @@ static std::optional<int> chordSpellingWindow(const std::vector<ChordSpellingPit
             melodicCost += pitch.context.intervalCost(candidate);
         }
 
-        // Resolve harmonic ties through melodic continuity, then the key signature and flats.
-        const auto score = std::make_tuple(harmonicCost, melodicCost, originalCost, std::abs((start + end) / 2.0 - keyTarget), start);
-        if (!best || score < *best) {
-            best = score;
+        // For J, prefer fewer edits when the harmonic and melodic evidence ties.
+        // Count a doubled pitch class once, regardless of the octave.
+        std::array<bool, TPC_DELTA_ENHARMONIC> changed {};
+        for (int tpc : origin) {
+            if (start + enharmonicClass(tpc - start) != tpc) {
+                changed[enharmonicClass(tpc)] = true;
+            }
+        }
+        const int changes = int(std::count(changed.begin(), changed.end(), true));
+        minCost = std::min(minCost, originalCost);
+        ranked.push_back({ harmonicCost, melodicCost, originalCost, changes, std::abs((start + end) / 2.0 - keyTarget), start });
+    }
+    std::sort(ranked.begin(), ranked.end(), [](const Window& a, const Window& b) {
+        return std::tie(a.harmony, a.melody, a.changes, a.cost, a.keyDistance, a.start)
+               < std::tie(b.harmony, b.melody, b.changes, b.cost, b.keyDistance, b.start);
+    });
+
+    std::vector<int> windows;
+    for (const Window& candidate : ranked) {
+        // Three fifths admit both spans of a diminished triad (6 and 9)
+        // without offering every remote spelling of an ordinary triad.
+        if (origin.empty() || (candidate.changes && candidate.cost <= minCost + 3)) {
+            windows.push_back(candidate.start);
         }
     }
-    if (!best) {
-        return std::nullopt;
+    return windows;
+}
+
+static std::vector<int> rankedChordWindows(const Chord* chord, const std::vector<const Chord*>& neighbors, bool concertPitch,
+                                           const std::vector<int>& origin = {})
+{
+    const Key key = midiSpellingKey(chord, concertPitch);
+    if (key == Key::INVALID) {
+        return {};
     }
-    return std::get<4>(*best);
+
+    std::vector<ChordSpellingPitch> pitches;
+    for (const Note* note : chord->notes()) {
+        pitches.push_back({ concertPitch ? note->tpc1() : note->tpc2(), midiMelodicContext(note, neighbors, concertPitch) });
+    }
+    // Neighbors are ordered newest first, with an optional following chord last.
+    const Chord* previous = !neighbors.empty() && neighbors.front()->tick() < chord->tick() ? neighbors.front() : nullptr;
+    const Chord* next = !neighbors.empty() && neighbors.back()->tick() > chord->tick() ? neighbors.back() : nullptr;
+    const auto& style = chord->score()->style();
+    return chordSpellingWindows(pitches, key, style.styleI(Sid::midiChordHomonymPenalty), style.styleD(Sid::midiChordKeyInfluence),
+                                previous && midiSpellingKey(previous, concertPitch) == key ? previous : nullptr,
+                                next && midiSpellingKey(next, concertPitch) == key ? next : nullptr, concertPitch, origin);
+}
+
+std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin,
+                                                          bool both)
+{
+    const Chord* chord = notes.front()->chord();
+    const auto neighbors = chord->score()->style().styleI(Sid::midiMelodicIntervalWeight) != 0
+                           ? midiMelodicNeighbors(chord) : std::vector<const Chord*> {};
+    std::vector<std::vector<int> > alternatives;
+    for (int start : rankedChordWindows(chord, neighbors, notes.front()->concertPitch(), origin)) {
+        std::vector<int> candidate;
+        for (size_t i = 0; i < notes.size(); ++i) {
+            const int tpc = start + enharmonicClass(origin[i] - start);
+            const Note* note = notes[i];
+            const int other = note->concertPitch() ? note->tpc2() : note->tpc1();
+            if (both && !tpcIsValid(other + tpc - note->tpc())) {
+                break;
+            }
+            candidate.push_back(tpc);
+        }
+        if (candidate.size() != notes.size()) {
+            continue;
+        }
+        alternatives.push_back(std::move(candidate));
+        if (alternatives.size() == 3) {
+            break;
+        }
+    }
+    return alternatives;
 }
 
 void spellMidiChord(Chord* chord)
@@ -862,25 +936,9 @@ void spellMidiChord(Chord* chord)
     const auto& notes = chord->notes();
     const int intervalWeight = score->style().styleI(Sid::midiMelodicIntervalWeight);
     const auto neighbors = intervalWeight != 0 ? midiMelodicNeighbors(chord) : std::vector<const Chord*> {};
-    const int homonymPenalty = score->style().styleI(Sid::midiChordHomonymPenalty);
-    const double keyInfluence = score->style().styleD(Sid::midiChordKeyInfluence);
     const auto findWindow = [&](bool concertPitch) -> std::optional<int> {
-        const Key key = midiSpellingKey(chord, concertPitch);
-        if (key == Key::INVALID) {
-            return std::nullopt;
-        }
-
-        std::vector<ChordSpellingPitch> pitches;
-        pitches.reserve(notes.size());
-        for (const Note* note : notes) {
-            pitches.push_back({ concertPitch ? note->tpc1() : note->tpc2(), midiMelodicContext(note, neighbors, concertPitch) });
-        }
-        // Neighbors are ordered newest first, with an optional following chord last.
-        const Chord* previous = !neighbors.empty() && neighbors.front()->tick() < chord->tick() ? neighbors.front() : nullptr;
-        const Chord* next = !neighbors.empty() && neighbors.back()->tick() > chord->tick() ? neighbors.back() : nullptr;
-        return chordSpellingWindow(pitches, key, homonymPenalty, keyInfluence,
-                                   previous && midiSpellingKey(previous, concertPitch) == key ? previous : nullptr,
-                                   next && midiSpellingKey(next, concertPitch) == key ? next : nullptr, concertPitch);
+        const auto windows = rankedChordWindows(chord, neighbors, concertPitch);
+        return windows.empty() ? std::nullopt : std::optional<int>(windows.front());
     };
 
     const auto concertStart = findWindow(true);

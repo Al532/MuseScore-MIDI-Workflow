@@ -744,6 +744,80 @@ TEST_F(Engraving_NoteTests, midiSymmetricChordsKeepCommonToneSpelling)
     }
 }
 
+TEST_F(Engraving_NoteTests, midiChordEnharmonicAlternatives)
+{
+    struct Example {
+        std::vector<int> pitches;
+        std::vector<int> origin;
+        std::vector<int> firstAlternative;
+        size_t alternatives;
+        bool precedingGFlat = false;
+    };
+    const Example examples[] = {
+        { { 54, 57, 63 }, { Tpc::TPC_F_S, Tpc::TPC_A, Tpc::TPC_D_S }, { Tpc::TPC_F_S, Tpc::TPC_A, Tpc::TPC_E_B }, 2 },
+        { { 53, 56, 62 }, { Tpc::TPC_F, Tpc::TPC_A_B, Tpc::TPC_D }, { Tpc::TPC_F, Tpc::TPC_G_S, Tpc::TPC_D }, 2 },
+        { { 51, 54, 60 }, { Tpc::TPC_D_S, Tpc::TPC_F_S, Tpc::TPC_B_S }, { Tpc::TPC_D_S, Tpc::TPC_F_S, Tpc::TPC_C }, 3 },
+        { { 54, 58, 61 }, { Tpc::TPC_F_S, Tpc::TPC_A_S, Tpc::TPC_C_S }, { Tpc::TPC_G_B, Tpc::TPC_B_B, Tpc::TPC_D_B }, 1 },
+        { { 54, 57, 60, 63 }, { Tpc::TPC_F_S, Tpc::TPC_A, Tpc::TPC_C, Tpc::TPC_E_B },
+          { Tpc::TPC_F_S, Tpc::TPC_A, Tpc::TPC_C, Tpc::TPC_D_S }, 3 },
+        // The same diminished seventh after a G flat should recover that spelling first.
+        { { 54, 57, 60, 63 }, { Tpc::TPC_F_S, Tpc::TPC_A, Tpc::TPC_C, Tpc::TPC_E_B },
+          { Tpc::TPC_G_B, Tpc::TPC_A, Tpc::TPC_C, Tpc::TPC_E_B }, 3, true },
+        { { 53, 56, 62, 68 }, { Tpc::TPC_F, Tpc::TPC_A_B, Tpc::TPC_D, Tpc::TPC_A_B },
+          { Tpc::TPC_F, Tpc::TPC_G_S, Tpc::TPC_D, Tpc::TPC_G_S }, 2 }
+    };
+    for (const Example& example : examples) {
+        SCOPED_TRACE(example.pitches[1]);
+        std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+        ASSERT_TRUE(score);
+        InputState& input = score->inputState();
+        input.setTrack(0);
+        input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+        input.setDuration(DurationType::V_QUARTER);
+        input.setNoteEntryMode(true);
+        score->startCmd(TranslatableString::untranslatable("Enter MIDI chord"));
+        if (example.precedingGFlat) {
+            Note* previous = score->addMidiPitch(54, false, false);
+            ASSERT_TRUE(previous);
+            score->undoChangePitch(previous, 54, Tpc::TPC_G_B, Tpc::TPC_G_B);
+        }
+        Note* last = nullptr;
+        for (size_t i = 0; i < example.pitches.size(); ++i) {
+            last = score->addMidiPitch(example.pitches[i], i != 0, false);
+            ASSERT_TRUE(last);
+            score->undoChangePitch(last, last->pitch(), example.origin[i], example.origin[i]);
+        }
+        score->endCmd();
+        const auto& notes = last->chord()->notes();
+        const auto tick = input.tick();
+        const auto selection = score->selection().noteList();
+        std::vector<std::vector<int> > seen { example.origin };
+        for (size_t step = 0; step <= example.alternatives; ++step) {
+            SCOPED_TRACE(step);
+            score->startCmd(TranslatableString::untranslatable("Cycle chord spelling"));
+            score->cycleEnharmonicSpelling(true, true);
+            score->endCmd();
+            EXPECT_EQ(input.tick(), tick);
+            EXPECT_EQ(score->selection().noteList(), selection);
+            std::vector<int> spelling;
+            for (size_t i = 0; i < notes.size(); ++i) {
+                EXPECT_EQ(notes[i]->pitch(), example.pitches[i]);
+                EXPECT_EQ(notes[i]->tpc1(), notes[i]->tpc2());
+                spelling.push_back(notes[i]->tpc());
+            }
+            if (step == 0) {
+                EXPECT_EQ(spelling, example.firstAlternative);
+            }
+            if (step == example.alternatives) {
+                EXPECT_EQ(spelling, example.origin);
+            } else {
+                EXPECT_EQ(std::count(seen.begin(), seen.end(), spelling), 0);
+                seen.push_back(spelling);
+            }
+        }
+    }
+}
+
 TEST_F(Engraving_NoteTests, midiChordSelectionSupportsRespellingAndDeletion)
 {
     std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));

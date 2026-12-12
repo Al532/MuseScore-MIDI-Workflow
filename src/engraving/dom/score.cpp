@@ -1051,6 +1051,60 @@ static int chordEnharmonicDelta(const std::vector<Note*>& notes, bool both)
     return bestDelta;
 }
 
+static std::vector<int> nextChordSpelling(Selection& selection, const std::vector<Note*>& notes, bool both)
+{
+    // A correction can leave the first note unchanged. Track the whole
+    // spelling so that another edit to any selected note restarts the cycle.
+    std::vector<int> current;
+    bool continuing = true;
+    for (Note* note : notes) {
+        current.push_back(note->tpc());
+        const auto& cycle = selection.enharmonicCycle(note);
+        if (cycle.last != note->tpc() || cycle.both != both) {
+            continuing = false;
+        }
+    }
+
+    std::vector<int> origin;
+    for (Note* note : notes) {
+        auto& cycle = selection.enharmonicCycle(note);
+        if (!continuing) {
+            cycle = { note->tpc(), note->tpc(), both };
+        }
+        origin.push_back(cycle.origin);
+    }
+
+    if (notes.size() == 1) {
+        return { nextSingleEnharmonic(current.front(), origin.front()) };
+    }
+
+    if (selection.chordAnchorNote()) {
+        const auto alternatives = chordEnharmonicAlternatives(notes, origin, both);
+        if (!alternatives.empty()) {
+            if (current == origin) {
+                return alternatives.front();
+            }
+            for (size_t i = 1; i < alternatives.size(); ++i) {
+                if (current == alternatives[i - 1]) {
+                    return alternatives[i];
+                }
+            }
+            return origin;
+        }
+    }
+
+    // Preserve the structural toggle for partial selections and chords
+    // that require double accidentals.
+    if (current != origin) {
+        return origin;
+    }
+    const int delta = chordEnharmonicDelta(notes, both);
+    for (int& tpc : current) {
+        tpc += delta;
+    }
+    return current;
+}
+
 void Score::cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch)
 {
     const bool moveToNextString = both;
@@ -1085,38 +1139,15 @@ void Score::cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch
             continue;
         }
 
-        Note* first = notes.front();
-        const int current = first->tpc();
-        auto& cycle = selection.enharmonicCycle(first);
-        const bool continuing = cycle.last == current && cycle.both == updateBothSpellings;
-        if (!continuing) {
-            cycle = { current, current, updateBothSpellings };
-        }
-
-        int delta = 0;
-        if (notes.size() == 1) {
-            delta = nextSingleEnharmonic(current, cycle.origin) - current;
-        } else if (current != cycle.origin) {
-            const int toOrigin = cycle.origin - current;
-            const bool canReturnToOrigin = std::all_of(notes.begin(), notes.end(), [toOrigin](const Note* note) {
-                return isEnharmonicCycleSpelling(note->tpc() + toOrigin);
-            });
-            if (canReturnToOrigin) {
-                delta = toOrigin;
-            } else {
-                delta = chordEnharmonicDelta(notes, updateBothSpellings);
+        const auto target = nextChordSpelling(selection, notes, updateBothSpellings);
+        for (size_t i = 0; i < notes.size(); ++i) {
+            Note* note = notes[i];
+            const int tpc = target[i];
+            const int delta = tpc - note->tpc();
+            selection.enharmonicCycle(note).last = tpc;
+            if (delta == 0) {
+                continue;
             }
-        } else {
-            delta = chordEnharmonicDelta(notes, updateBothSpellings);
-        }
-
-        if (delta == 0) {
-            continue;
-        }
-
-        cycle.last = current + delta;
-        for (Note* note : notes) {
-            const int tpc = note->tpc() + delta;
             for (Note* tied : note->tiedNotes()) {
                 if (!changed.insert(tied).second) {
                     continue;

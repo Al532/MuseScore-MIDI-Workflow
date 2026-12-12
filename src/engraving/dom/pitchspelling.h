@@ -108,6 +108,8 @@ class Note;
 
 void spellMidiMelody(Note* note);
 void spellMidiChord(Chord* chord);
+std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin,
+                                                          bool both);
 
 extern int clampEnharmonic(int tpc, bool useDoubleSharpsFlats = true);
 extern int clampPitch(int pitch, bool octaved = false);
