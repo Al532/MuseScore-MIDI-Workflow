@@ -499,6 +499,11 @@ TEST_F(Engraving_NoteTests, courtesyAccidentalStyleAndNoteOverride)
     score->undoChangePitch(nextNote, 65, Tpc::TPC_F, Tpc::TPC_G);
     score->endCmd();
     score->doLayout();
+    ASSERT_TRUE(nextNote->accidental());
+    EXPECT_TRUE(nextNote->accidental()->isAutomaticCourtesy());
+
+    score->style().set(Sid::courtesyAccidentalMeasures, 0);
+    score->doLayout();
     EXPECT_FALSE(nextNote->accidental());
 
     score->style().set(Sid::courtesyAccidentalMeasures, 1);
