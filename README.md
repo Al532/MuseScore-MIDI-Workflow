@@ -1,5 +1,7 @@
 # MuseScore MIDI Workflow
 
+https://github.com/user-attachments/assets/b1b2c33c-5b08-467c-90f0-051565fede5e
+
 A personal fork of **MuseScore Studio 4.7.8** for step-time entry with a MIDI keyboard.
 
 I’m a vibe coder, and my code changes get no human review. This fork lets me put my energy into improving my own workflow and iterate quickly, independently of upstream approval and MuseScore’s official release process. I’ll test every change extensively myself, since this is the version of MuseScore I’ll use.
