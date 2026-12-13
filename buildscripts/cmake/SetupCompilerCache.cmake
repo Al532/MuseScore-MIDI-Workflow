@@ -33,6 +33,15 @@ if (CMAKE_GENERATOR MATCHES "Make" OR CMAKE_GENERATOR MATCHES "Ninja")
     set(CMAKE_C_COMPILER_LAUNCHER   "${COMPILER_CACHE_PROGRAM}")
     set(CMAKE_CXX_COMPILER_LAUNCHER "${COMPILER_CACHE_PROGRAM}")
 
+    # ccache cannot reuse MSVC objects that share a compiler PDB (/Zi).
+    # With CMP0141 NEW, Embedded selects /Z7 and keeps debug information
+    # in the object files. The linker still produces the final PDB.
+    if(MSVC AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.25
+       AND COMPILER_CACHE_PROGRAM MATCHES "/ccache([.]exe)?$"
+       AND NOT DEFINED CMAKE_MSVC_DEBUG_INFORMATION_FORMAT)
+        set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+    endif()
+
     set(ENV{CCACHE_CPP2} true)
     set(ENV{CCACHE_SLOPPINESS} "pch_defines,time_macros")
 
