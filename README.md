@@ -11,8 +11,8 @@ I’m a vibe coder, and my code changes get no human review. This fork lets me p
 ## Highlights
 
 - **Automatic, context-aware spelling for notes and chords.** As you enter notes on a MIDI keyboard, MuseScore chooses how to spell them using the key signature, nearby melody, and the intervals within each chord.
-- **Improved enharmonic respelling.** With a whole chord selected, press **J** to cycle through up to three context-aware alternatives and back to the original spelling. A single note in the chord can change while the others stay in place. Select an individual note to cycle through its spellings independently.
-- **Customizable courtesy accidentals.** Set how many measures automatic reminders look back, choose whether to show them in parentheses, and override individual reminders. Per-note overrides are saved with the score.
+- **Improved enharmonic respelling.** Whether you select a single note or an entire chord, press **J** to cycle through alternative spellings, with the most likely ones presented first based on the musical context.
+- **Automatic courtesy accidentals.** Courtesy accidentals are added in real time as you enter notes, without any manual intervention. Customize the lookback period, choose whether to display them in parentheses, and override individual accidentals as needed. Per-note overrides are saved with the score.
 
 ## More workflow improvements
 
