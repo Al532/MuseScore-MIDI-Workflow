@@ -14,11 +14,10 @@ https://github.com/user-attachments/assets/b1b2c33c-5b08-467c-90f0-051565fede5e
 
 - **Automatic, context-aware spelling for notes and chords.** As you enter notes on a MIDI keyboard, MuseScore chooses how to spell them using the key signature, nearby melody, and the intervals within each chord.
 - **Improved enharmonic respelling.** Whether you select a single note or an entire chord, press **J** to cycle through alternative spellings, with the most likely ones presented first based on the musical context.
+
+  ![Original chord and the result of pressing J in MuseScore Studio (official release, two double flats) and MuseScore MIDI Workflow (custom fork, four sharps).](docs/respelling-comparison.png)
+
 - **Automatic courtesy accidentals.** Courtesy accidentals are added in real time as you enter notes, without any manual intervention. Customize the lookback period, choose whether to display them in parentheses, and override individual accidentals as needed. Per-note overrides are saved with the score.
-
-**Same chord, same shortcut**
-
-![Original chord and the result of pressing J in MuseScore Studio (official release, two double flats) and MuseScore MIDI Workflow (custom fork, four sharps).](docs/respelling-comparison.png)
 
 ## More workflow improvements
 
