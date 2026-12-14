@@ -25,12 +25,12 @@ https://github.com/user-attachments/assets/b1b2c33c-5b08-467c-90f0-051565fede5e
 - After entering a chord, you can respell, copy, or delete it as a whole even after the input cursor advances.
 - Apply a tie to a selected rest to extend the preceding note or chord in the same voice. This lets you tie into a triplet without leaving note input mode.
 
-Based on MuseScore Studio 4.7.8 · [GPL v3](LICENSE.txt) · [Upstream release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
-
-The MIDI chord spelling changes were also submitted upstream. [MuseScore pull request #35907](https://github.com/musescore/MuseScore/pull/35907)
-
 ## Disclaimer
 
 I’m a vibe coder. I use AI to develop this fork, and the code changes don’t undergo manual review. I use this version of MuseScore every day and personally test each change extensively.
 
 Maintaining my own fork lets me try out ideas and refine my workflow without waiting for upstream approval or the next official MuseScore release.
+
+The MIDI chord spelling changes were also submitted upstream. [MuseScore pull request #35907](https://github.com/musescore/MuseScore/pull/35907)
+
+Based on MuseScore Studio 4.7.8 · [GPL v3](LICENSE.txt) · [Upstream release](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
