@@ -8,8 +8,6 @@
 
 [![MIDI input comparison — MuseScore Studio on the left and MuseScore MIDI Workflow on the right](docs/midi-comparison.webp)](https://raw.githubusercontent.com/Al532/MuseScore-MIDI-Workflow/main/docs/MuseScore-MIDI-Workflow.mp4)
 
-[Full HD video (MP4, 1 min 22 s, no audio)](https://raw.githubusercontent.com/Al532/MuseScore-MIDI-Workflow/main/docs/MuseScore-MIDI-Workflow.mp4)
-
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-0969DA?style=for-the-badge)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases/download/v4.7.8-midi.20261213/MuseScore-MIDI-Workflow-4.7.8-20261213-Windows-x64.zip)
 
 ## Highlights
