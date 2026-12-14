@@ -12,11 +12,13 @@
 
 ## Highlights
 
-- **Automatic, context-aware spelling for notes and chords.** As you enter notes on a MIDI keyboard, MuseScore chooses how to spell them using the key signature, nearby melody, and the intervals within each chord.
+- **Automatic, context-aware spelling for notes and chords.** As you enter notes on a MIDI keyboard, MuseScore chooses how to spell them using the key signature, the preceding melody, and the intervals within each chord.
 - **Improved enharmonic respelling.** Whether you select a single note or an entire chord, press **J** to cycle through alternative spellings, with the most likely ones presented first based on the musical context.
 
   ![Original chord and the result of pressing J in MuseScore Studio (official release, two double flats) and MuseScore MIDI Workflow (custom fork, four sharps).](docs/respelling-comparison.png)
 
+- **Optimize enharmonic spelling.** Select a passage or leave nothing selected to optimize the entire score. The command looks both backward and forward in each voice, combining harmonic and melodic analysis with David Meredith’s PS13 pitch spelling algorithm.
+- **Classical and Modern spelling presets.** Classical allows double accidentals. Modern forbids them and discourages E♯, B♯, F♭ and C♭, which can make jazz, pop and rock charts easier to read.
 - **Automatic courtesy accidentals.** Courtesy accidentals are added in real time as you enter notes, without any manual intervention. Customize the lookback period, choose whether to display them in parentheses, and override individual accidentals as needed. Per-note overrides are saved with the score.
 
 ## More workflow improvements
@@ -24,6 +26,10 @@
 - By default, pressing **J** in transposed view leaves the concert-pitch spelling intact, preventing accidental overwrites.
 - After entering a chord, you can respell, copy, or delete it as a whole even after the input cursor advances.
 - Apply a tie to a selected rest to extend the preceding note or chord in the same voice. This lets you tie into a triplet without leaving note input mode.
+
+## Benchmarking
+
+I test the spelling algorithms on piano scores by simulating step-time MIDI entry and counting how many presses of **J** it takes to match the original spellings. I also compare the results before and after running **Optimize enharmonic spelling**.
 
 ## Disclaimer
 
