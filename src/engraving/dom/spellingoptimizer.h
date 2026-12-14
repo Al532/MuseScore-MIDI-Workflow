@@ -26,12 +26,16 @@
 
 namespace mu::engraving::spelling {
 struct Settings {
-    int homonymPenalty;
-    double keyInfluence;
-    int keyWeight;
-    int intervalWeight;
-    bool forbidDoubles;
-    int rarePenalty;
+    // Only the two spelling preferences belong to the score.
+    bool forbidDoubles = false;
+    bool avoidRare = false;
+
+    // Internal weights shared by live input, Optimize and chord alternatives.
+    int homonymPenalty = 4;
+    double keyInfluence = 0.5;
+    int keyWeight = 4;
+    int intervalWeight = 1;
+    int rarePenalty = 5;
 };
 
 struct Pitch {

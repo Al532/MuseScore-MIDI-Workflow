@@ -256,6 +256,17 @@ bool MStyle::readProperties(XmlReader& e)
 bool MStyle::readStyleValCompat(XmlReader& e)
 {
     const AsciiStringView tag(e.name());
+    // Earlier MIDI Workflow builds saved experimental weights. Keep the
+    // user's on/off preference, and use the engine defaults for all weights.
+    if (tag == "spellingRarePenalty") {
+        set(Sid::spellingAvoidRare, e.readInt() > 0);
+        return true;
+    }
+    if (tag == "midiChordHomonymPenalty" || tag == "midiChordKeyInfluence"
+        || tag == "midiMelodicKeyWeight" || tag == "midiMelodicIntervalWeight") {
+        e.skipCurrentElement();
+        return true;
+    }
     if (tag == "tempoOffset") {   // pre-3.0-beta
         const double x = e.doubleAttribute("x", 0.0);
         const double y = e.doubleAttribute("y", 0.0);

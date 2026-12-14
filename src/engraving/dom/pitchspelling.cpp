@@ -459,10 +459,7 @@ static Key spellingKey(const Chord* chord, bool concertPitch)
 
 static spelling::Settings spellingSettings(const MStyle& style)
 {
-    // Keep the original style IDs so existing scores and templates keep their weights.
-    return { style.styleI(Sid::midiChordHomonymPenalty), style.styleD(Sid::midiChordKeyInfluence),
-             style.styleI(Sid::midiMelodicKeyWeight), style.styleI(Sid::midiMelodicIntervalWeight),
-             style.styleB(Sid::spellingForbidDoubles), style.styleI(Sid::spellingRarePenalty) };
+    return { style.styleB(Sid::spellingForbidDoubles), style.styleB(Sid::spellingAvoidRare) };
 }
 
 static bool canSpell(const Chord* chord)

@@ -114,7 +114,7 @@ TEST_F(Engraving_ImplodeExplodeTests, optimizeOutputAndUndoTogether)
         ASSERT_TRUE(score);
         score->doLayout();
         score->style().set(Sid::spellingForbidDoubles, true);
-        score->style().set(Sid::spellingRarePenalty, 5);
+        score->style().set(Sid::spellingAvoidRare, true);
         Chord* source = score->firstMeasure()->findChord(Fraction(0, 1), 0);
         ASSERT_TRUE(source);
         ASSERT_EQ(source->notes().size(), 4u);

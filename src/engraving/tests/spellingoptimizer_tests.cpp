@@ -28,8 +28,8 @@ using namespace mu::engraving;
 using namespace mu::engraving::spelling;
 
 namespace {
-constexpr Settings classical { 4, 0.5, 4, 1, false, 0 };
-constexpr Settings modern { 4, 0.5, 4, 1, true, 5 };
+constexpr Settings classical {};
+constexpr Settings modern { true, true };
 
 TEST(Engraving_SpellingOptimizer, looksAheadAndCoversShortTails)
 {

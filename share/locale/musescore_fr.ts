@@ -29342,24 +29342,8 @@ Si le problème persiste, suivez les étapes indiquées dans le lien de dépanna
         <translation>Interdire les doubles dièses et les doubles bémols</translation>
     </message>
     <message>
-        <source>Penalty for E♯, B♯, F♭ and C♭:</source>
-        <translation>Pénalité pour mi♯, si♯, fa♭ et do♭ :</translation>
-    </message>
-    <message>
-        <source>Same-note-name penalty:</source>
-        <translation>Pénalité pour les notes homonymes :</translation>
-    </message>
-    <message>
-        <source>Chord key signature influence:</source>
-        <translation>Influence de l’armure sur les accords :</translation>
-    </message>
-    <message>
-        <source>Melodic key signature weight:</source>
-        <translation>Poids de l’armure dans la mélodie :</translation>
-    </message>
-    <message>
-        <source>Melodic interval weight:</source>
-        <translation>Poids des intervalles mélodiques :</translation>
+        <source>Avoid E♯, B♯, F♭ and C♭</source>
+        <translation>Éviter mi♯, si♯, fa♭ et do♭</translation>
     </message>
     <message>
         <location filename="../../src/notationscene/qml/MuseScore/NotationScene/styledialog/AccidentalsPage.qml" line="45"/>

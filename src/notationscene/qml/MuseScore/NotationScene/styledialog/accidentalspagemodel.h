@@ -34,11 +34,7 @@ class AccidentalsPageModel : public AbstractStyleDialogModel
     Q_PROPERTY(mu::notation::StyleItem * courtesyAccidentalMeasures READ courtesyAccidentalMeasures CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * parenthesizeCourtesyAccidentals READ parenthesizeCourtesyAccidentals CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * spellingForbidDoubles READ spellingForbidDoubles CONSTANT)
-    Q_PROPERTY(mu::notation::StyleItem * spellingRarePenalty READ spellingRarePenalty CONSTANT)
-    Q_PROPERTY(mu::notation::StyleItem * midiChordHomonymPenalty READ midiChordHomonymPenalty CONSTANT)
-    Q_PROPERTY(mu::notation::StyleItem * midiChordKeyInfluence READ midiChordKeyInfluence CONSTANT)
-    Q_PROPERTY(mu::notation::StyleItem * midiMelodicKeyWeight READ midiMelodicKeyWeight CONSTANT)
-    Q_PROPERTY(mu::notation::StyleItem * midiMelodicIntervalWeight READ midiMelodicIntervalWeight CONSTANT)
+    Q_PROPERTY(mu::notation::StyleItem * spellingAvoidRare READ spellingAvoidRare CONSTANT)
 
     Q_PROPERTY(mu::notation::StyleItem * accidFollowNoteOffset READ accidFollowNoteOffset CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * alignAccidentalOctavesAcrossSubChords READ alignAccidentalOctavesAcrossSubChords CONSTANT)
@@ -55,11 +51,7 @@ public:
     StyleItem* courtesyAccidentalMeasures() const;
     StyleItem* parenthesizeCourtesyAccidentals() const;
     StyleItem* spellingForbidDoubles() const;
-    StyleItem* spellingRarePenalty() const;
-    StyleItem* midiChordHomonymPenalty() const;
-    StyleItem* midiChordKeyInfluence() const;
-    StyleItem* midiMelodicKeyWeight() const;
-    StyleItem* midiMelodicIntervalWeight() const;
+    StyleItem* spellingAvoidRare() const;
     StyleItem* accidFollowNoteOffset() const;
     StyleItem* alignAccidentalOctavesAcrossSubChords() const;
     StyleItem* keepAccidentalSecondsTogether() const;

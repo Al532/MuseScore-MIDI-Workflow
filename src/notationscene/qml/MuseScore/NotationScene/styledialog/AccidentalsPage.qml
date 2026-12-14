@@ -115,7 +115,7 @@ StyledFlickable {
                                                   "Allow double accidentals and apply no extra penalty to E♯, B♯, F♭ or C♭.")
                         onClicked: {
                             accidentalsPageModel.spellingForbidDoubles.value = false
-                            accidentalsPageModel.spellingRarePenalty.value = 0
+                            accidentalsPageModel.spellingAvoidRare.value = false
                         }
                     }
 
@@ -126,7 +126,7 @@ StyledFlickable {
                                                   "For jazz, pop and rock. Forbid double accidentals and discourage E♯, B♯, F♭ and C♭.")
                         onClicked: {
                             accidentalsPageModel.spellingForbidDoubles.value = true
-                            accidentalsPageModel.spellingRarePenalty.value = 5
+                            accidentalsPageModel.spellingAvoidRare.value = true
                         }
                     }
                 }
@@ -136,59 +136,9 @@ StyledFlickable {
                     text: qsTrc("notation/editstyle/accidentals", "Forbid double sharps and double flats")
                 }
 
-                StyleSpinboxWithReset {
-                    styleItem: accidentalsPageModel.spellingRarePenalty
-                    label: qsTrc("notation/editstyle/accidentals", "Penalty for E♯, B♯, F♭ and C♭:")
-                    min: 0
-                    max: 30
-                    decimals: 0
-                    step: 1
-                    labelAreaWidth: -1
-                    controlAreaWidth: spinBoxWidth
-                }
-
-                StyleSpinboxWithReset {
-                    styleItem: accidentalsPageModel.midiChordHomonymPenalty
-                    label: qsTrc("notation/editstyle/accidentals", "Same-note-name penalty:")
-                    min: 0
-                    max: 30
-                    decimals: 0
-                    step: 1
-                    labelAreaWidth: -1
-                    controlAreaWidth: spinBoxWidth
-                }
-
-                StyleSpinboxWithReset {
-                    styleItem: accidentalsPageModel.midiChordKeyInfluence
-                    label: qsTrc("notation/editstyle/accidentals", "Chord key signature influence:")
-                    min: 0
-                    max: 2
-                    decimals: 2
-                    step: 0.1
-                    labelAreaWidth: -1
-                    controlAreaWidth: spinBoxWidth
-                }
-
-                StyleSpinboxWithReset {
-                    styleItem: accidentalsPageModel.midiMelodicKeyWeight
-                    label: qsTrc("notation/editstyle/accidentals", "Melodic key signature weight:")
-                    min: 0
-                    max: 30
-                    decimals: 0
-                    step: 1
-                    labelAreaWidth: -1
-                    controlAreaWidth: spinBoxWidth
-                }
-
-                StyleSpinboxWithReset {
-                    styleItem: accidentalsPageModel.midiMelodicIntervalWeight
-                    label: qsTrc("notation/editstyle/accidentals", "Melodic interval weight:")
-                    min: 0
-                    max: 30
-                    decimals: 0
-                    step: 1
-                    labelAreaWidth: -1
-                    controlAreaWidth: spinBoxWidth
+                StyleToggle {
+                    styleItem: accidentalsPageModel.spellingAvoidRare
+                    text: qsTrc("notation/editstyle/accidentals", "Avoid E♯, B♯, F♭ and C♭")
                 }
             }
         }

@@ -245,7 +245,8 @@ int readability(int tpc, const Settings& settings)
     if (tpc < TPC_F_B || tpc > TPC_B_S) {
         return 2;
     }
-    return tpc == TPC_E_S || tpc == TPC_B_S || tpc == TPC_F_B || tpc == TPC_C_B ? settings.rarePenalty : 0;
+    const bool rare = tpc == TPC_E_S || tpc == TPC_B_S || tpc == TPC_F_B || tpc == TPC_C_B;
+    return settings.avoidRare && rare ? settings.rarePenalty : 0;
 }
 
 Layer candidates(const Event& event, const Settings& settings, bool manual)

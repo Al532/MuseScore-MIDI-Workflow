@@ -494,7 +494,6 @@ TEST_F(Engraving_NoteTests, midiSpellingUsesEachPitchMode)
         auto* inputSegment = score->tick2segment(Fraction(1, 1), false, SegmentType::ChordRest);
         ASSERT_TRUE(inputSegment);
         input.setSegment(inputSegment);
-        score->style().set(Sid::midiMelodicIntervalWeight, 0);
         Note* root = score->addMidiPitch(64, false, false, true);
         ASSERT_TRUE(root);
         Segment* chordSegment = root->chord()->segment();

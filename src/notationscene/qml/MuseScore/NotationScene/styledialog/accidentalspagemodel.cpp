@@ -30,11 +30,7 @@ AccidentalsPageModel::AccidentalsPageModel(QObject* parent)
     StyleId::courtesyAccidentalMeasures,
     StyleId::parenthesizeCourtesyAccidentals,
     StyleId::spellingForbidDoubles,
-    StyleId::spellingRarePenalty,
-    StyleId::midiChordHomonymPenalty,
-    StyleId::midiChordKeyInfluence,
-    StyleId::midiMelodicKeyWeight,
-    StyleId::midiMelodicIntervalWeight,
+    StyleId::spellingAvoidRare,
 
     StyleId::accidentalOrderFollowsNoteDisplacement,
     StyleId::alignAccidentalOctavesAcrossSubChords,
@@ -69,29 +65,9 @@ StyleItem* AccidentalsPageModel::spellingForbidDoubles() const
     return styleItem(StyleId::spellingForbidDoubles);
 }
 
-StyleItem* AccidentalsPageModel::spellingRarePenalty() const
+StyleItem* AccidentalsPageModel::spellingAvoidRare() const
 {
-    return styleItem(StyleId::spellingRarePenalty);
-}
-
-StyleItem* AccidentalsPageModel::midiChordHomonymPenalty() const
-{
-    return styleItem(StyleId::midiChordHomonymPenalty);
-}
-
-StyleItem* AccidentalsPageModel::midiChordKeyInfluence() const
-{
-    return styleItem(StyleId::midiChordKeyInfluence);
-}
-
-StyleItem* AccidentalsPageModel::midiMelodicKeyWeight() const
-{
-    return styleItem(StyleId::midiMelodicKeyWeight);
-}
-
-StyleItem* AccidentalsPageModel::midiMelodicIntervalWeight() const
-{
-    return styleItem(StyleId::midiMelodicIntervalWeight);
+    return styleItem(StyleId::spellingAvoidRare);
 }
 
 StyleItem* AccidentalsPageModel::accidFollowNoteOffset() const
