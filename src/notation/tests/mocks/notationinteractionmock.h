@@ -212,7 +212,7 @@ public:
     MOCK_METHOD(Measure*, selectedMeasure, (), (const, override));
     MOCK_METHOD(void, addTimeSignature, (Measure*, engraving::staff_idx_t, TimeSignature*), (override));
 
-    MOCK_METHOD(void, explodeSelectedStaff, (), (override));
+    MOCK_METHOD(void, explodeSelectedStaff, (engraving::SpellingScope), (override));
     MOCK_METHOD(void, implodeSelectedStaff, (), (override));
 
     MOCK_METHOD(void, realizeSelectedChordSymbols, (bool, Voicing, HarmonyDurationType), (override));
@@ -225,7 +225,7 @@ public:
     MOCK_METHOD(void, replaceSelectedNotesWithSlashes, (), (override));
 
     MOCK_METHOD(void, changeEnharmonicSpelling, (bool, bool), (override));
-    MOCK_METHOD(void, spellPitches, (), (override));
+    MOCK_METHOD(void, spellPitches, (engraving::SpellingScope), (override));
     MOCK_METHOD(void, spellPitchesWithSharps, (), (override));
     MOCK_METHOD(void, spellPitchesWithFlats, (), (override));
     MOCK_METHOD(void, regroupNotesAndRests, (), (override));

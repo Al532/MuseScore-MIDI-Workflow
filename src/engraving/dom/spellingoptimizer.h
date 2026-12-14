@@ -1,0 +1,60 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * MuseScore-Studio-CLA-applies
+ *
+ * MuseScore Studio
+ * Music Composition & Notation
+ *
+ * Copyright (C) 2021 MuseScore Limited and others
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#pragma once
+
+#include "pitchspelling.h"
+
+namespace mu::engraving::spelling {
+struct Settings {
+    int homonymPenalty;
+    double keyInfluence;
+    int keyWeight;
+    int intervalWeight;
+    bool forbidDoubles;
+    int rarePenalty;
+};
+
+struct Pitch {
+    int pitch;
+    int tpc;
+    bool fixed = false;
+};
+
+// One attack in a single voice, in either concert or written pitch.
+struct Event {
+    Key key;
+    std::vector<Pitch> notes;
+};
+
+using Spelling = std::vector<int>;
+
+// One result per event, in the same order as the input notes. In live input
+// only the new attack is mutable. Its surrounding score is fixed evidence.
+struct Context {
+    std::vector<Event> previous; // most recent first
+    std::vector<Event> next;
+};
+
+std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings& settings, const Context& context = {});
+std::vector<Spelling> alternatives(const Event& event, const Settings& settings, const Context& context);
+}

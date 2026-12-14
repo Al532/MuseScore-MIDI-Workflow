@@ -100,10 +100,46 @@ StyledFlickable {
 
         StyledGroupBox {
             Layout.fillWidth: true
-            title: qsTrc("notation/editstyle/accidentals", "MIDI spelling weights")
+            title: qsTrc("notation/editstyle/accidentals", "Enharmonic spelling")
 
             ColumnLayout {
                 spacing: 12
+
+                RowLayout {
+                    spacing: 8
+
+                    FlatButton {
+                        text: qsTrc("notation/editstyle/accidentals", "Classical")
+                        onClicked: {
+                            accidentalsPageModel.spellingForbidDoubles.value = false
+                            accidentalsPageModel.spellingRarePenalty.value = 0
+                        }
+                    }
+
+                    FlatButton {
+                        text: qsTrc("notation/editstyle/accidentals", "Jazz")
+                        onClicked: {
+                            accidentalsPageModel.spellingForbidDoubles.value = true
+                            accidentalsPageModel.spellingRarePenalty.value = 5
+                        }
+                    }
+                }
+
+                StyleToggle {
+                    styleItem: accidentalsPageModel.spellingForbidDoubles
+                    text: qsTrc("notation/editstyle/accidentals", "Forbid double sharps and double flats")
+                }
+
+                StyleSpinboxWithReset {
+                    styleItem: accidentalsPageModel.spellingRarePenalty
+                    label: qsTrc("notation/editstyle/accidentals", "Penalty for E♯, B♯, F♭ and C♭:")
+                    min: 0
+                    max: 30
+                    decimals: 0
+                    step: 1
+                    labelAreaWidth: -1
+                    controlAreaWidth: spinBoxWidth
+                }
 
                 StyleSpinboxWithReset {
                     styleItem: accidentalsPageModel.midiChordHomonymPenalty

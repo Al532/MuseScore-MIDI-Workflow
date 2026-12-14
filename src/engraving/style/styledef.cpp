@@ -250,6 +250,8 @@ const std::array<StyleDef::StyleValue, size_t(Sid::STYLES)> StyleDef::styleValue
     styleDef(midiChordKeyInfluence,                                0.5),
     styleDef(midiMelodicKeyWeight,                                 4),
     styleDef(midiMelodicIntervalWeight,                            1),
+    styleDef(spellingForbidDoubles,                               false),
+    styleDef(spellingRarePenalty,                                 0),
     styleDef(alignAccidentalsLeft,                       false),          // OBSOLETE
 
     styleDef(accidentalOrderFollowsNoteDisplacement,     false),

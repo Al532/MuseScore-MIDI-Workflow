@@ -33,6 +33,8 @@ class AccidentalsPageModel : public AbstractStyleDialogModel
     Q_PROPERTY(mu::notation::StyleItem * courtesyAccidentalsEnabled READ courtesyAccidentalsEnabled CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * courtesyAccidentalMeasures READ courtesyAccidentalMeasures CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * parenthesizeCourtesyAccidentals READ parenthesizeCourtesyAccidentals CONSTANT)
+    Q_PROPERTY(mu::notation::StyleItem * spellingForbidDoubles READ spellingForbidDoubles CONSTANT)
+    Q_PROPERTY(mu::notation::StyleItem * spellingRarePenalty READ spellingRarePenalty CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * midiChordHomonymPenalty READ midiChordHomonymPenalty CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * midiChordKeyInfluence READ midiChordKeyInfluence CONSTANT)
     Q_PROPERTY(mu::notation::StyleItem * midiMelodicKeyWeight READ midiMelodicKeyWeight CONSTANT)
@@ -52,6 +54,8 @@ public:
     StyleItem* courtesyAccidentalsEnabled() const;
     StyleItem* courtesyAccidentalMeasures() const;
     StyleItem* parenthesizeCourtesyAccidentals() const;
+    StyleItem* spellingForbidDoubles() const;
+    StyleItem* spellingRarePenalty() const;
     StyleItem* midiChordHomonymPenalty() const;
     StyleItem* midiChordKeyInfluence() const;
     StyleItem* midiMelodicKeyWeight() const;

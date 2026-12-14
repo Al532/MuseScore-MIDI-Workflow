@@ -870,28 +870,40 @@ void Score::setIsOpen(bool open)
 //   spell
 //---------------------------------------------------------
 
-void Score::spell()
+void Score::spell(SpellingScope scope)
 {
-    for (staff_idx_t i = 0; i < nstaves(); ++i) {
-        std::vector<Note*> notes;
-        for (Segment* s = firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
-            track_idx_t strack = i * VOICES;
-            track_idx_t etrack = strack + VOICES;
-            for (track_idx_t track = strack; track < etrack; ++track) {
-                EngravingItem* e = s->element(track);
-                if (e && e->isChord()) {
-                    Chord* c = toChord(e);
-                    std::copy_if(c->notes().begin(), c->notes().end(),
-                                 std::back_inserter(notes), [this](EngravingItem* ce) { return selection().isNone() || ce->selected(); });
-                    for (Chord* g : c->graceNotes()) {
-                        std::copy_if(g->notes().begin(), g->notes().end(),
-                                     std::back_inserter(notes),
-                                     [this](EngravingItem* ce) { return selection().isNone() || ce->selected(); });
-                    }
-                }
-            }
+    Segment* start = firstSegment(SegmentType::ChordRest);
+    if (!start || scope == SpellingScope::NONE) {
+        return;
+    }
+    if (selection().isNone()) {
+        const Fraction end = lastMeasure()->endTick();
+        for (track_idx_t track = 0; track < ntracks(); ++track) {
+            optimizeTrack(track, start, end, scope, false);
         }
-        spellNotelist(notes);
+        return;
+    }
+
+    // Bound a range or a sparse list by the selected measures in each
+    // voice. Include a measure of read-only context on either side.
+    std::map<track_idx_t, std::pair<Measure*, Measure*> > ranges;
+    for (EngravingItem* item : selection().elements()) {
+        if (!item->isNote()) {
+            continue;
+        }
+        Measure* measure = toNote(item)->chord()->measure();
+        auto& [first, last] = ranges[item->track()];
+        if (!first || measure->tick() < first->tick()) {
+            first = measure;
+        }
+        if (!last || measure->tick() > last->tick()) {
+            last = measure;
+        }
+    }
+    for (const auto& [track, range] : ranges) {
+        Measure* first = range.first->prevMeasure() ? range.first->prevMeasure() : range.first;
+        Measure* last = range.second->nextMeasure() ? range.second->nextMeasure() : range.second;
+        optimizeTrack(track, first->first(SegmentType::ChordRest), last->endTick(), scope, true);
     }
 }
 

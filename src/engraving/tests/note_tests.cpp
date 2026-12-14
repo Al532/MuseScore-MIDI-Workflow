@@ -43,6 +43,7 @@
 #include "engraving/dom/tie.h"
 #include "engraving/dom/tremolosinglechord.h"
 #include "engraving/dom/tuplet.h"
+#include "engraving/editing/undo.h"
 #include "engraving/internal/qmimedataadapter.h"
 
 #include "utils/scorerw.h"
@@ -421,6 +422,45 @@ TEST_F(Engraving_NoteTests, tpcTranspose)
     score->endCmd();
 
     EXPECT_TRUE(ScoreComp::saveCompareScore(score, u"tpc-transpose-test.mscx", NOTE_DATA_DIR + u"tpc-transpose-ref.mscx"));
+}
+
+TEST_F(Engraving_NoteTests, optimizeRespectsViewAndSelection)
+{
+    for (bool concert : { false, true }) {
+        for (auto scope : { SpellingScope::DISPLAYED, SpellingScope::TRANSPOSED, SpellingScope::BOTH }) {
+            SCOPED_TRACE(concert);
+            SCOPED_TRACE(int(scope));
+            std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"tpc-transpose.mscx"));
+            ASSERT_TRUE(score);
+            score->startCmd(TranslatableString::untranslatable("Prepare B-flat clarinet"));
+            score->cmdConcertPitchChanged(concert);
+            score->style().set(Sid::spellingForbidDoubles, true);
+            Chord* a = score->firstMeasure()->findChord(Fraction(0, 1), 0);
+            Chord* b = score->firstMeasure()->findChord(Fraction(1, 2), 0);
+            ASSERT_TRUE(a && b);
+            Note* note = a->downNote();
+            Note* other = b->downNote();
+            for (Note* n : { note, other }) {
+                score->undoChangePitch(n, 63, TPC_F_BB, TPC_G_BB);
+            }
+            score->endCmd();
+            score->select(note);
+            score->startCmd(TranslatableString::untranslatable("Optimize selection"));
+            score->spell(scope);
+            score->endCmd();
+            const bool changeConcert = scope == SpellingScope::BOTH || (scope == SpellingScope::DISPLAYED && concert);
+            const bool changeWritten = scope != SpellingScope::DISPLAYED || !concert;
+            EXPECT_EQ(note->pitch(), 63);
+            EXPECT_EQ(note->tpc1() != TPC_F_BB, changeConcert);
+            EXPECT_EQ(note->tpc2() != TPC_G_BB, changeWritten);
+            EXPECT_EQ(other->tpc1(), TPC_F_BB);
+            EXPECT_EQ(other->tpc2(), TPC_G_BB);
+            EditData ed;
+            score->undoStack()->undo(&ed);
+            EXPECT_EQ(note->tpc1(), TPC_F_BB);
+            EXPECT_EQ(note->tpc2(), TPC_G_BB);
+        }
+    }
 }
 
 TEST_F(Engraving_NoteTests, midiSpellingUsesEachPitchMode)

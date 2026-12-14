@@ -1,0 +1,136 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * MuseScore-Studio-CLA-applies
+ *
+ * MuseScore Studio
+ * Music Composition & Notation
+ *
+ * Copyright (C) 2021 MuseScore Limited and others
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+#include <gtest/gtest.h>
+
+#include "engraving/dom/spellingoptimizer.h"
+
+using namespace mu::engraving;
+using namespace mu::engraving::spelling;
+
+namespace {
+constexpr Settings classical { 4, 0.5, 4, 1, false, 0 };
+constexpr Settings jazz { 4, 0.5, 4, 1, true, 5 };
+
+TEST(Engraving_SpellingOptimizer, looksAheadAndCoversShortTails)
+{
+    const Event ambiguous { Key::C, { { 61, TPC_D_B } } };
+    const Event anchor { Key::C, { { 64, TPC_E, true } } };
+    for (size_t size = 2; size <= 14; ++size) {
+        SCOPED_TRACE(size);
+        std::vector<Event> phrase(size, ambiguous);
+        phrase.back() = anchor;
+        const auto path = optimize(phrase, classical);
+        ASSERT_EQ(path.size(), size);
+        EXPECT_EQ(path.back(), Spelling { TPC_E });
+        for (size_t i = 0; i + 1 < size; ++i) {
+            EXPECT_EQ(path[i], Spelling { TPC_C_S });
+        }
+    }
+}
+
+TEST(Engraving_SpellingOptimizer, independentKeysAndOctaveDoubling)
+{
+    Event sounding { Key::B_B, { { 64, TPC_E }, { 68, TPC_A_B }, { 71, TPC_B } } };
+    Event written { Key::C, { { 66, TPC_F_S }, { 70, TPC_A_S }, { 73, TPC_C_S } } };
+    EXPECT_EQ(optimize({ sounding }, classical).front(), (Spelling { TPC_E, TPC_G_S, TPC_B }));
+    EXPECT_EQ(optimize({ written }, classical).front(), (Spelling { TPC_G_B, TPC_B_B, TPC_D_B }));
+    written.notes.push_back({ 78, TPC_F_S });
+    EXPECT_EQ(optimize({ written }, classical).front(), (Spelling { TPC_G_B, TPC_B_B, TPC_D_B, TPC_G_B }));
+}
+
+TEST(Engraving_SpellingOptimizer, jazzReadabilityIsSoftAndDoublesAreForbidden)
+{
+    const Event triad { Key::C_S, { { 61, TPC_C_S }, { 65, TPC_E_S }, { 68, TPC_G_S } } };
+    EXPECT_EQ(optimize({ triad }, classical).front(), (Spelling { TPC_C_S, TPC_E_S, TPC_G_S }));
+    EXPECT_EQ(optimize({ triad }, jazz).front(), (Spelling { TPC_D_B, TPC_F, TPC_A_B }));
+    for (int tpc : { TPC_C_B, TPC_F_B, TPC_E_S, TPC_B_S }) {
+        Event e { Key::C, { { 60, tpc } } };
+        Settings neutral = jazz;
+        neutral.keyWeight = 0;
+        EXPECT_NE(optimize({ e }, neutral).front()[0], tpc);
+    }
+    const Event leadingTone { Key::F_S, { { 65, TPC_F } } };
+    EXPECT_EQ(optimize({ leadingTone }, jazz).front()[0], TPC_E_S);
+    for (int key = -7; key <= 7; ++key) {
+        for (int tpc = TPC_MIN; tpc <= TPC_MAX; ++tpc) {
+            const Event e { Key(key), { { 60, tpc } } };
+            const int result = optimize({ e }, jazz).front()[0];
+            EXPECT_GE(result, TPC_F_B);
+            EXPECT_LE(result, TPC_B_S);
+            EXPECT_EQ((result - tpc) % 12, 0);
+        }
+    }
+}
+
+TEST(Engraving_SpellingOptimizer, partialChordUsesUnselectedNotesAsAnchors)
+{
+    const Event partial { Key::C, { { 61, TPC_C_S, true }, { 65, TPC_F }, { 68, TPC_G_S, true } } };
+    EXPECT_EQ(optimize({ partial }, classical).front(), (Spelling { TPC_C_S, TPC_E_S, TPC_G_S }));
+}
+
+TEST(Engraving_SpellingOptimizer, symmetricCommonTonesAndManualCycle)
+{
+    const Event before { Key::G, { { 53, TPC_F }, { 57, TPC_A }, { 62, TPC_D } } };
+    const Event diminished { Key::G, { { 53, TPC_F }, { 56, TPC_A_B }, { 62, TPC_D } } };
+    const Spelling expected { TPC_F, TPC_G_S, TPC_D };
+    EXPECT_EQ(optimize({ diminished }, classical, { { before }, {} }).front(), expected);
+    EXPECT_EQ(optimize({ before, diminished }, classical).back(), expected);
+    const auto choices = alternatives(diminished, classical, {});
+    ASSERT_EQ(choices.size(), 2u);
+    EXPECT_EQ(choices.front(), expected);
+    const Event seventh { Key::G, { { 54, TPC_F_S }, { 57, TPC_A }, { 60, TPC_C }, { 63, TPC_E_B } } };
+    const Event flat { Key::G, { { 54, TPC_G_B } } };
+    const auto flatChoices = alternatives(seventh, classical, { { flat }, {} });
+    ASSERT_FALSE(flatChoices.empty());
+    EXPECT_EQ(flatChoices.front(), (Spelling { TPC_G_B, TPC_A, TPC_C, TPC_E_B }));
+}
+
+TEST(Engraving_SpellingOptimizer, denseChordsPreservePitchClassesAndAreStable)
+{
+    std::vector<Event> events;
+    for (int mask = 1; mask < 4096; ++mask) {
+        Event chord { Key::C, {} };
+        for (int i = 0; i < 12; ++i) {
+            if (mask & (1 << i)) {
+                chord.notes.push_back({ 60 + (7 * i) % 12, TPC_C + i });
+            }
+        }
+        events.push_back(std::move(chord));
+    }
+    for (const Settings& settings : { classical, jazz }) {
+        auto updated = events;
+        const auto path = optimize(events, settings);
+        ASSERT_EQ(path.size(), events.size());
+        for (size_t i = 0; i < path.size(); ++i) {
+            ASSERT_EQ(path[i].size(), events[i].notes.size());
+            for (size_t j = 0; j < path[i].size(); ++j) {
+                EXPECT_EQ((path[i][j] - events[i].notes[j].tpc) % 12, 0);
+                EXPECT_GE(path[i][j], settings.forbidDoubles ? TPC_F_B : TPC_F_BB);
+                EXPECT_LE(path[i][j], settings.forbidDoubles ? TPC_B_S : TPC_B_SS);
+                updated[i].notes[j].tpc = path[i][j];
+            }
+        }
+        EXPECT_TRUE(optimize(updated, settings) == path);
+    }
+}
+}

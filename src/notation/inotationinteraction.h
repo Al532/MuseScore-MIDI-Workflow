@@ -25,6 +25,7 @@
 
 #include "async/notification.h"
 
+#include "engraving/dom/pitchspelling.h"
 #include "notationtypes.h"
 #include "inotationnoteinput.h"
 #include "inotationselection.h"
@@ -253,7 +254,7 @@ public:
     virtual Measure* selectedMeasure() const = 0;
     virtual void addTimeSignature(Measure* measure, engraving::staff_idx_t staffIndex, TimeSignature* timeSignature) = 0;
 
-    virtual void explodeSelectedStaff() = 0;
+    virtual void explodeSelectedStaff(engraving::SpellingScope scope = engraving::SpellingScope::NONE) = 0;
     virtual void implodeSelectedStaff() = 0;
 
     virtual void realizeSelectedChordSymbols(bool literal, Voicing voicing, HarmonyDurationType durationType) = 0;
@@ -266,7 +267,7 @@ public:
     virtual void replaceSelectedNotesWithSlashes() = 0;
 
     virtual void changeEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch) = 0;
-    virtual void spellPitches() = 0;
+    virtual void spellPitches(engraving::SpellingScope scope = engraving::SpellingScope::BOTH) = 0;
     virtual void spellPitchesWithSharps() = 0;
     virtual void spellPitchesWithFlats() = 0;
     virtual void regroupNotesAndRests() = 0;

@@ -3914,8 +3914,9 @@ bool Score::makeMeasureRepeatGroup(Measure* firstMeasure, int numMeasures, staff
 ///   explodes contents of top selected staff into subsequent staves
 //---------------------------------------------------------
 
-bool Score::cmdExplode()
+bool Score::cmdExplode(SpellingScope scope)
 {
+    std::vector<track_idx_t> destinations;
     size_t srcStaff  = selection().staffStart();
     size_t lastStaff = selection().staffEnd();
     size_t srcTrack  = srcStaff * VOICES;
@@ -4013,6 +4014,7 @@ bool Score::cmdExplode()
         // loop through each staff removing all but one note from each chord
         for (size_t i = 0; srcStaff + i < lastStaff; ++i) {
             track_idx_t track = (srcStaff + i) * VOICES;
+            destinations.push_back(track);
             for (Segment* s = startSegment; s && s != endSegment; s = s->next1()) {
                 EngravingItem* e = s->element(track);
                 if (e && e->isChord()) {
@@ -4096,9 +4098,21 @@ bool Score::cmdExplode()
         for (track_idx_t i = srcTrack, j = 0; i < lastStaff * VOICES && j < VOICES; i += VOICES, j++) {
             track_idx_t strack = sTracks[j % VOICES];
             track_idx_t dtrack = dTracks[j % VOICES];
-            if (strack != muse::nidx && strack != dtrack && dtrack != muse::nidx) {
+            if (strack == muse::nidx || dtrack == muse::nidx) {
+                continue;
+            }
+            destinations.push_back(dtrack);
+            if (strack != dtrack) {
                 undo(new CloneVoice(startSegment, lTick, startSegment, strack, dtrack, muse::nidx, false));
             }
+        }
+    }
+
+    // Only the actual output voices belong to this operation. Other
+    // voices on a destination staff may contain unrelated music.
+    if (scope != SpellingScope::NONE) {
+        for (track_idx_t track : destinations) {
+            optimizeTrack(track, startSegment, lTick, scope, false);
         }
     }
 

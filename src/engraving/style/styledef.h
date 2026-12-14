@@ -259,6 +259,8 @@ enum class Sid : short {
     midiChordKeyInfluence,
     midiMelodicKeyWeight,
     midiMelodicIntervalWeight,
+    spellingForbidDoubles,
+    spellingRarePenalty,
     alignAccidentalsLeft,
     accidentalOrderFollowsNoteDisplacement,
     alignAccidentalOctavesAcrossSubChords,

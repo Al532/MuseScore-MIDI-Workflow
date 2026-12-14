@@ -262,7 +262,7 @@ public:
     Measure* selectedMeasure() const override;
     void addTimeSignature(Measure* measure, engraving::staff_idx_t staffIndex, TimeSignature* timeSignature) override;
 
-    void explodeSelectedStaff() override;
+    void explodeSelectedStaff(engraving::SpellingScope scope) override;
     void implodeSelectedStaff() override;
 
     void realizeSelectedChordSymbols(bool literal, Voicing voicing, HarmonyDurationType durationType) override;
@@ -274,7 +274,7 @@ public:
     void fillSelectionWithSlashes() override;
     void replaceSelectedNotesWithSlashes() override;
     void changeEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch) override;
-    void spellPitches() override;
+    void spellPitches(engraving::SpellingScope scope) override;
     void spellPitchesWithSharps() override;
     void spellPitchesWithFlats() override;
     void regroupNotesAndRests() override;

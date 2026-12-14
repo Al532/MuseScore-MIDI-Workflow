@@ -20,23 +20,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//  This file contains the implementation of an pitch spelling
-//  algorithmus from Emilios Cambouropoulos as published in:
-//  "Automatic Pitch Spelling: From Numbers to Sharps and Flats"
-
 #include "pitchspelling.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <limits>
-#include <optional>
-#include <tuple>
 
 #include "translation.h"
 #include "types/typesconv.h"
 #include "editing/transpose.h"
 
+#include "accidental.h"
 #include "chord.h"
 #include "key.h"
 #include "measure.h"
@@ -44,6 +37,8 @@
 #include "note.h"
 #include "part.h"
 #include "score.h"
+#include "segment.h"
+#include "spellingoptimizer.h"
 #include "staff.h"
 #include "utils.h"
 
@@ -413,193 +408,7 @@ String tpcUserName(int tpc, int pitch, bool explicitAccidental, bool full)
     return pitchStr + octaveStr;
 }
 
-// table of alternative spellings for one octave
-// each entry is the TPC of the note
-//    tab1 does not contain double sharps
-//    tab2 does not contain double flats
-
-static const int tab1[24] = {
-    14,  2,    // 60  C   Dbb
-    21,  9,    // 61  C#  Db
-    16,  4,    // 62  D   Ebb
-    23, 11,    // 63  D#  Eb
-    18,  6,    // 64  E   Fb
-    13,  1,    // 65  F   Gbb
-    20,  8,    // 66  F#  Gb
-    15,  3,    // 67  G   Abb
-    22, 10,    // 68  G#  Ab
-    17,  5,    // 69  A   Bbb
-    24, 12,    // 70  A#  Bb
-    19,  7,    // 71  B   Cb
-};
-
-static const int tab2[24] = {
-    26, 14,    // 60  B#  C
-    21,  9,    // 61  C#  Db
-    28, 16,    // 62  C## D
-    23, 11,    // 63  D#  Eb
-    30, 18,    // 64  D## E
-    25, 13,    // 65  E#  F
-    20,  8,    // 66  F#  Gb
-    27, 15,    // 67  F## G
-    22, 10,    // 68  G#  Ab
-    29, 17,    // 69  G## A
-    24, 12,    // 70  A#  Bb
-    31, 19,    // 71  A## B
-};
-
-int intervalPenalty[13] = {
-    0, 0, 0, 0, 0, 0, 1, 3, 1, 1, 1, 3, 3
-};
-
-//---------------------------------------------------------
-//   enharmonicSpelling
-//---------------------------------------------------------
-
-static const int enharmonicSpelling[15][34] = {
-    {
-//Ces f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        0, 0, 0, 0, 0, 0, 0, // b
-        1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Ges f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 0, 0, 0, 0, 0, 0, // b
-        0, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Des f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//As  f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Es  f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 1, 1, 1,
-        0, 0, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Bb  f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 0, 1, 1,
-        1, 0, 0, 1, 1, 1, 1, // #     // (ws) penalty for f#
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//F   f  c  g  d  a  e  b           // extra penalty for a# b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 0, 0, 1,
-        0, 0, 0, 0, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//C   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//G   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 0, 0, 0, 0, // b
-        1, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//D   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 0, 0, 0, // b
-        1, 1, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//A   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 0, 0, // b
-        1, 1, 1, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//E   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 1, 0, // b
-        1, 1, 1, 1, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        0, 0, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//H   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 1, 1, // b
-        1, 1, 1, 1, 1, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Fis f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 1, 1, // b
-        100, 1, 1, 1, 1, 1, 0,
-        0, 0, 0, 0, 0, 0, 0, // #
-        0, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Cis f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b  //Fis
-        100, 1, 1, 1, 1, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, // #
-        0, 0, 1, 1, 1, 1, 1 // ##
-    }
-};
-
-//---------------------------------------------------------
-//   penalty
-//---------------------------------------------------------
-
-static int spellingIntervalPenalty(int firstTpc, int secondTpc)
-{
-    const int distance = firstTpc > secondTpc ? firstTpc - secondTpc : secondTpc - firstTpc;
-    return distance > 12 ? 3 : intervalPenalty[distance];
-}
-
-static int penalty(int lof1, int lof2, int k)
-{
-    IF_ASSERT_FAILED((k >= 0 && k < 15)) {
-        return 0;
-    }
-    assert(lof1 >= 0 && lof1 < 34);
-    assert(lof2 >= 0 && lof2 < 34);
-    return (enharmonicSpelling[k][lof1] + enharmonicSpelling[k][lof2]) * 4 + spellingIntervalPenalty(lof1, lof2);
-}
-
-static std::vector<const Chord*> midiMelodicNeighbors(const Chord* chord)
+static std::vector<const Chord*> spellingNeighbors(const Chord* chord)
 {
     ChordRestNavigateOptions options;
     options.skipGrace = true;
@@ -624,30 +433,12 @@ static std::vector<const Chord*> midiMelodicNeighbors(const Chord* chord)
     return neighbors;
 }
 
-struct MidiMelodicContext {
-    std::array<double, Tpc::TPC_MAX - Tpc::TPC_MIN + 1> weights {};
-    int eventCount = 0;
-
-    double intervalCost(int tpc) const
-    {
-        if (eventCount == 0) {
-            return 0.0;
-        }
-
-        double cost = 0.0;
-        for (int neighbor = Tpc::TPC_MIN; neighbor <= Tpc::TPC_MAX; ++neighbor) {
-            cost += weights[neighbor - Tpc::TPC_MIN] * spellingIntervalPenalty(tpc, neighbor);
-        }
-        return cost / eventCount;
-    }
-};
-
-static int midiSpellingPitch(const Note* note, bool concertPitch)
+static int spellingPitch(const Note* note, bool concertPitch)
 {
     return concertPitch ? note->pitch() : note->pitch() - note->transposition();
 }
 
-static Key midiSpellingKey(const Chord* chord, bool concertPitch)
+static Key spellingKey(const Chord* chord, bool concertPitch)
 {
     const Staff* staff = chord->staff();
     const Fraction tick = chord->tick();
@@ -666,473 +457,259 @@ static Key midiSpellingKey(const Chord* chord, bool concertPitch)
     return Transpose::transposeKey(concertKey, interval, part->preferSharpFlat());
 }
 
-static MidiMelodicContext midiMelodicContext(const Note* enteredNote, const std::vector<const Chord*>& neighbors, bool concertPitch)
+static spelling::Settings spellingSettings(const MStyle& style)
 {
-    MidiMelodicContext context;
-    const int pitch = midiSpellingPitch(enteredNote, concertPitch);
-    for (const Chord* neighbor : neighbors) {
-        int closestDistance = std::numeric_limits<int>::max();
-        int closestCount = 0;
-        for (const Note* note : neighbor->notes()) {
-            const int tpc = concertPitch ? note->tpc1() : note->tpc2();
-            if (!tpcIsValid(tpc)) {
-                continue;
-            }
+    // Keep the original style IDs so existing scores and templates keep their weights.
+    return { style.styleI(Sid::midiChordHomonymPenalty), style.styleD(Sid::midiChordKeyInfluence),
+             style.styleI(Sid::midiMelodicKeyWeight), style.styleI(Sid::midiMelodicIntervalWeight),
+             style.styleB(Sid::spellingForbidDoubles), style.styleI(Sid::spellingRarePenalty) };
+}
 
-            const int distance = std::abs(midiSpellingPitch(note, concertPitch) - pitch);
-            if (distance < closestDistance) {
-                closestDistance = distance;
-                closestCount = 0;
-            }
-            if (distance == closestDistance) {
-                ++closestCount;
-            }
-        }
-        if (closestCount == 0) {
+static bool canSpell(const Chord* chord)
+{
+    const Staff* staff = chord->staff();
+    const Fraction tick = chord->tick();
+    if (!staff || !staff->isPitchedStaff(tick)) {
+        return false;
+    }
+    const KeySigEvent key = staff->keySigEvent(tick);
+    return !key.custom() && !key.isAtonal() && key.concertKey() != Key::INVALID;
+}
+
+static bool canSpell(const Note* note)
+{
+    return note->centOffset() == 0.0 && !Accidental::isMicrotonal(note->accidentalType())
+           && tpcIsValid(note->tpc1()) && tpcIsValid(note->tpc2());
+}
+
+static spelling::Context spellingContext(const Chord* chord, bool concertPitch)
+{
+    spelling::Context context;
+    for (const Chord* neighbor : spellingNeighbors(chord)) {
+        if (!canSpell(neighbor) || neighbor->part()->instrument(neighbor->tick()) != chord->part()->instrument(chord->tick())) {
             continue;
         }
-
-        // Equidistant notes share the weight of their event.
-        const double weight = 1.0 / closestCount;
+        spelling::Event event { spellingKey(neighbor, concertPitch), {} };
         for (const Note* note : neighbor->notes()) {
-            const int tpc = concertPitch ? note->tpc1() : note->tpc2();
-            if (tpcIsValid(tpc) && std::abs(midiSpellingPitch(note, concertPitch) - pitch) == closestDistance) {
-                context.weights[tpc - Tpc::TPC_MIN] += weight;
+            if (canSpell(note)) {
+                event.notes.push_back({ spellingPitch(note, concertPitch), concertPitch ? note->tpc1() : note->tpc2() });
             }
         }
-        ++context.eventCount;
+        if (!event.notes.empty()) {
+            auto& side = neighbor->tick() < chord->tick() ? context.previous : context.next;
+            side.push_back(std::move(event));
+        }
     }
     return context;
-}
-
-static int bestContextualTpc(int pitchClass, int current, const MidiMelodicContext& context, int key,
-                             int keyWeight, int intervalWeight)
-{
-    current = clampEnharmonic(current, /*useDoubleSharpsFlats=*/false);
-    const auto spellingCost = [&context, key, keyWeight, intervalWeight](int tpc) {
-        return enharmonicSpelling[key][tpc] * keyWeight + context.intervalCost(tpc) * intervalWeight;
-    };
-
-    // The existing notes are fixed, so only intervals touching the new note can change the score.
-    int best = current;
-    double bestScore = spellingCost(current);
-    for (const int* table : { tab1, tab2 }) {
-        for (int candidate : { table[pitchClass * 2], table[pitchClass * 2 + 1] }) {
-            if (candidate < Tpc::TPC_F_B || candidate > Tpc::TPC_B_S) {
-                continue;
-            }
-            const double score = spellingCost(candidate);
-            if (score < bestScore) {
-                best = candidate;
-                bestScore = score;
-            }
-        }
-    }
-    return best;
-}
-
-void spellMidiMelody(Note* note)
-{
-    Score* score = note->score();
-    const Chord* chord = note->chord();
-    const auto neighbors = midiMelodicNeighbors(chord);
-    const int keyWeight = score->style().styleI(Sid::midiMelodicKeyWeight);
-    const int intervalWeight = score->style().styleI(Sid::midiMelodicIntervalWeight);
-    const auto spellForMode = [&](bool concertPitch) {
-        const int current = concertPitch ? note->tpc1() : note->tpc2();
-        const int key = int(midiSpellingKey(chord, concertPitch)) - int(Key::MIN);
-        if (key < 0 || key >= int(Key::NUM_OF)) {
-            return current;
-        }
-
-        const int pitch = midiSpellingPitch(note, concertPitch);
-        const int pitchClass = (pitch % PITCH_DELTA_OCTAVE + PITCH_DELTA_OCTAVE) % PITCH_DELTA_OCTAVE;
-        const auto context = midiMelodicContext(note, neighbors, concertPitch);
-        return bestContextualTpc(pitchClass, current, context, key, keyWeight, intervalWeight);
-    };
-
-    const int concertTpc = spellForMode(true);
-    const int writtenTpc = spellForMode(false);
-    if (concertTpc != note->tpc1() || writtenTpc != note->tpc2()) {
-        score->undoChangePitch(note, note->pitch(), concertTpc, writtenTpc);
-    }
-}
-
-struct ChordSpellingPitch {
-    int tpc;
-    MidiMelodicContext context;
-};
-
-static int enharmonicClass(int tpc)
-{
-    return (tpc % TPC_DELTA_ENHARMONIC + TPC_DELTA_ENHARMONIC) % TPC_DELTA_ENHARMONIC;
-}
-
-static std::vector<int> chordSpellingWindows(const std::vector<ChordSpellingPitch>& pitches, Key key,
-                                             int homonymPenalty, double keyInfluence,
-                                             const Chord* previous, const Chord* next, bool concertPitch,
-                                             const std::vector<int>& origin)
-{
-    std::array<bool, TPC_DELTA_ENHARMONIC> present {};
-    for (const auto& pitch : pitches) {
-        present[enharmonicClass(pitch.tpc)] = true;
-    }
-
-    // On the circle of fifths, diminished sevenths occupy every third position
-    // and augmented triads every fourth. A missing member of a diminished seventh
-    // should not force the remaining notes into the narrowest stack of thirds.
-    const int reference = pitches.empty() ? 0 : enharmonicClass(pitches.front().tpc);
-    int count = 0;
-    bool diminished = true;
-    bool augmented = true;
-    for (int i = 0; i < TPC_DELTA_ENHARMONIC; ++i) {
-        if (present[i]) {
-            ++count;
-            diminished &= (i - reference) % 3 == 0;
-            augmented &= (i - reference) % 4 == 0;
-        }
-    }
-    const bool symmetric = (count >= 3 && (diminished || augmented))
-                           || (count == 2 && present[enharmonicClass(reference + 6)]);
-    const auto spellingChanges = [&](const Chord* neighbor, int start) {
-        int changes = 0;
-        if (symmetric && neighbor) {
-            for (const Note* note : neighbor->notes()) {
-                const int tpc = concertPitch ? note->tpc1() : note->tpc2();
-                if (tpcIsValid(tpc) && present[enharmonicClass(tpc)] && start + enharmonicClass(tpc - start) != tpc) {
-                    ++changes;
-                }
-            }
-        }
-        return changes;
-    };
-
-    const double keyTarget = double(Tpc::TPC_D) + int(key) * keyInfluence;
-    using Harmony = std::tuple<int, int, int>;
-    struct Window {
-        Harmony harmony;
-        double melody;
-        int cost;
-        int changes;
-        double keyDistance;
-        int start;
-    };
-    int minCost = std::numeric_limits<int>::max();
-    std::vector<Window> ranked;
-    for (int start = Tpc::TPC_F_B; start <= Tpc::TPC_B_S; ++start) {
-        if (!present[enharmonicClass(start)]) {
-            continue;
-        }
-
-        int end = start;
-        int homonyms = 0;
-        for (int tpc = start; tpc < start + TPC_DELTA_ENHARMONIC; ++tpc) {
-            if (!present[enharmonicClass(tpc)]) {
-                continue;
-            }
-            end = tpc;
-            // Notes seven TPC positions apart have the same letter name.
-            if (tpc - start >= TPC_DELTA_SEMITONE && present[enharmonicClass(tpc - TPC_DELTA_SEMITONE)]) {
-                ++homonyms;
-            }
-        }
-        if (end > Tpc::TPC_B_S) {
-            continue;
-        }
-
-        // Rank a diminished triad like the complete diminished seventh. Its
-        // actual span (6 or 9 fifths) only breaks ties after melodic context.
-        const int originalCost = end - start + homonyms * homonymPenalty;
-        const Harmony harmonicCost { spellingChanges(previous, start), spellingChanges(next, start),
-                                     diminished && count == 3 ? 9 : originalCost };
-
-        double melodicCost = 0.0;
-        for (const auto& pitch : pitches) {
-            const int candidate = start + enharmonicClass(pitch.tpc - start);
-            melodicCost += pitch.context.intervalCost(candidate);
-        }
-
-        // For J, prefer fewer edits when the harmonic and melodic evidence ties.
-        // Count a doubled pitch class once, regardless of the octave.
-        std::array<bool, TPC_DELTA_ENHARMONIC> changed {};
-        for (int tpc : origin) {
-            if (start + enharmonicClass(tpc - start) != tpc) {
-                changed[enharmonicClass(tpc)] = true;
-            }
-        }
-        const int changes = int(std::count(changed.begin(), changed.end(), true));
-        minCost = std::min(minCost, originalCost);
-        ranked.push_back({ harmonicCost, melodicCost, originalCost, changes, std::abs((start + end) / 2.0 - keyTarget), start });
-    }
-    std::sort(ranked.begin(), ranked.end(), [](const Window& a, const Window& b) {
-        return std::tie(a.harmony, a.melody, a.changes, a.cost, a.keyDistance, a.start)
-               < std::tie(b.harmony, b.melody, b.changes, b.cost, b.keyDistance, b.start);
-    });
-
-    std::vector<int> windows;
-    for (const Window& candidate : ranked) {
-        // Three fifths admit both spans of a diminished triad (6 and 9)
-        // without offering every remote spelling of an ordinary triad.
-        if (origin.empty() || (candidate.changes && candidate.cost <= minCost + 3)) {
-            windows.push_back(candidate.start);
-        }
-    }
-    return windows;
-}
-
-static std::vector<int> rankedChordWindows(const Chord* chord, const std::vector<const Chord*>& neighbors, bool concertPitch,
-                                           const std::vector<int>& origin = {})
-{
-    const Key key = midiSpellingKey(chord, concertPitch);
-    if (key == Key::INVALID) {
-        return {};
-    }
-
-    std::vector<ChordSpellingPitch> pitches;
-    for (const Note* note : chord->notes()) {
-        pitches.push_back({ concertPitch ? note->tpc1() : note->tpc2(), midiMelodicContext(note, neighbors, concertPitch) });
-    }
-    // Neighbors are ordered newest first, with an optional following chord last.
-    const Chord* previous = !neighbors.empty() && neighbors.front()->tick() < chord->tick() ? neighbors.front() : nullptr;
-    const Chord* next = !neighbors.empty() && neighbors.back()->tick() > chord->tick() ? neighbors.back() : nullptr;
-    const auto& style = chord->score()->style();
-    return chordSpellingWindows(pitches, key, style.styleI(Sid::midiChordHomonymPenalty), style.styleD(Sid::midiChordKeyInfluence),
-                                previous && midiSpellingKey(previous, concertPitch) == key ? previous : nullptr,
-                                next && midiSpellingKey(next, concertPitch) == key ? next : nullptr, concertPitch, origin);
 }
 
 std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin,
                                                           bool both)
 {
     const Chord* chord = notes.front()->chord();
-    const auto neighbors = chord->score()->style().styleI(Sid::midiMelodicIntervalWeight) != 0
-                           ? midiMelodicNeighbors(chord) : std::vector<const Chord*> {};
-    std::vector<std::vector<int> > alternatives;
-    for (int start : rankedChordWindows(chord, neighbors, notes.front()->concertPitch(), origin)) {
-        std::vector<int> candidate;
-        for (size_t i = 0; i < notes.size(); ++i) {
-            const int tpc = start + enharmonicClass(origin[i] - start);
-            const Note* note = notes[i];
-            const int other = note->concertPitch() ? note->tpc2() : note->tpc1();
-            if (both && !tpcIsValid(other + tpc - note->tpc())) {
+    const bool concert = chord->concertPitch();
+    const auto settings = spellingSettings(chord->score()->style());
+    spelling::Event event { spellingKey(chord, concert), {} };
+    for (size_t i = 0; i < notes.size(); ++i) {
+        event.notes.push_back({ spellingPitch(notes[i], concert), origin[i] });
+    }
+    const auto context = settings.intervalWeight ? spellingContext(chord, concert) : spelling::Context {};
+    std::vector<spelling::Spelling> result;
+    for (auto& candidate : spelling::alternatives(event, settings, context)) {
+        bool valid = true;
+        for (size_t i = 0; both && i < notes.size(); ++i) {
+            const int other = concert ? notes[i]->tpc2() : notes[i]->tpc1();
+            valid &= tpcIsValid(other + candidate[i] - notes[i]->tpc());
+        }
+        if (valid) {
+            result.push_back(std::move(candidate));
+            if (result.size() == 3) {
                 break;
             }
-            candidate.push_back(tpc);
-        }
-        if (candidate.size() != notes.size()) {
-            continue;
-        }
-        alternatives.push_back(std::move(candidate));
-        if (alternatives.size() == 3) {
-            break;
         }
     }
-    return alternatives;
+    return result;
 }
 
-void spellMidiChord(Chord* chord)
+struct SpellingAttack {
+    Chord* chord;
+    std::vector<Note*> notes;
+    std::vector<bool> fixed;
+};
+
+// Separate the search from score edits. A fixed neighbor can participate in
+// the path without ever receiving an undo command.
+static void optimizePhrase(const std::vector<SpellingAttack>& phrase, SpellingScope scope, bool live)
 {
-    Score* score = chord->score();
-    const auto& notes = chord->notes();
-    const int intervalWeight = score->style().styleI(Sid::midiMelodicIntervalWeight);
-    const auto neighbors = intervalWeight != 0 ? midiMelodicNeighbors(chord) : std::vector<const Chord*> {};
-    const auto findWindow = [&](bool concertPitch) -> std::optional<int> {
-        const auto windows = rankedChordWindows(chord, neighbors, concertPitch);
-        return windows.empty() ? std::nullopt : std::optional<int>(windows.front());
+    if (phrase.empty() || scope == SpellingScope::NONE) {
+        return;
+    }
+    Chord* first = phrase.front().chord;
+    const auto settings = spellingSettings(first->score()->style());
+    const bool shared = first->part()->instrument(first->tick())->transpose().isZero();
+    const auto solve = [&](bool concert) {
+        std::vector<spelling::Event> events;
+        events.reserve(phrase.size());
+        for (const auto& attack : phrase) {
+            spelling::Event event { spellingKey(attack.chord, concert), {} };
+            for (size_t i = 0; i < attack.notes.size(); ++i) {
+                const Note* note = attack.notes[i];
+                event.notes.push_back({ spellingPitch(note, concert), concert ? note->tpc1() : note->tpc2(), attack.fixed[i] });
+            }
+            events.push_back(std::move(event));
+        }
+        const auto context = live && settings.intervalWeight ? spellingContext(first, concert) : spelling::Context {};
+        return spelling::optimize(events, settings, context);
     };
 
-    const auto concertStart = findWindow(true);
-    const auto writtenStart = findWindow(false);
-    if (!concertStart && !writtenStart) {
+    const bool displayedConcert = scope == SpellingScope::DISPLAYED && first->concertPitch();
+    const bool concert = shared || scope == SpellingScope::BOTH || displayedConcert;
+    const bool written = !shared && !displayedConcert;
+    using Path = std::vector<spelling::Spelling>;
+    const Path sounding = concert ? solve(true) : Path {};
+    const Path transposed = written ? solve(false) : Path {};
+    for (size_t i = 0; i < phrase.size(); ++i) {
+        const auto& attack = phrase[i];
+        for (size_t j = 0; j < attack.notes.size(); ++j) {
+            if (attack.fixed[j]) {
+                continue;
+            }
+            Note* note = attack.notes[j];
+            const auto apply = [&](Note* n) {
+                if (concert && n->tpc1() != sounding[i][j]) {
+                    n->undoChangeProperty(Pid::TPC1, sounding[i][j]);
+                }
+                if (written || shared) {
+                    const int tpc = shared ? sounding[i][j] : transposed[i][j];
+                    if (n->tpc2() != tpc) {
+                        n->undoChangeProperty(Pid::TPC2, tpc);
+                    }
+                }
+            };
+            if (note->tieFor()) {
+                for (Note* tied : note->tiedNotes()) {
+                    apply(tied);
+                }
+            } else {
+                apply(note);
+            }
+        }
+    }
+}
+
+void optimizeMidiSpelling(Note* entered, bool addToChord)
+{
+    Chord* chord = entered->chord();
+    if (!canSpell(chord) || (!addToChord && chord->notes().size() > 1)) {
         return;
     }
-
-    for (Note* note : notes) {
-        const int concertTpc = concertStart ? *concertStart + enharmonicClass(note->tpc1() - *concertStart) : note->tpc1();
-        const int writtenTpc = writtenStart ? *writtenStart + enharmonicClass(note->tpc2() - *writtenStart) : note->tpc2();
-        if (concertTpc != note->tpc1() || writtenTpc != note->tpc2()) {
-            score->undoChangePitch(note, note->pitch(), concertTpc, writtenTpc);
+    for (const Note* note : chord->notes()) {
+        if (!canSpell(note) || note->tieBack() || note->tieFor()
+            || (note->accidental() && note->accidental()->role() == AccidentalRole::USER)) {
+            return;
         }
     }
+    const auto& notes = chord->notes();
+    SpellingAttack attack { chord, notes, std::vector<bool>(notes.size(), false) };
+    // A doubled octave should inherit any correction of the first pitch.
+    // The span term keeps the new note aligned with that fixed spelling.
+    if (notes.size() > 1 && std::all_of(notes.begin(), notes.end(), [entered](const Note* n) {
+        return n->pitch() % 12 == entered->pitch() % 12;
+    })) {
+        for (size_t i = 0; i < notes.size(); ++i) {
+            attack.fixed[i] = notes[i] != entered;
+        }
+    }
+    optimizePhrase({ attack }, SpellingScope::BOTH, true);
 }
 
-static const int WINDOW       = 9;
-
-//---------------------------------------------------------
-//   tpc
-//---------------------------------------------------------
-
-int tpc(int idx, int pitch, int opt)
+void Score::optimizeTrack(track_idx_t track, Segment* start, const Fraction& end, SpellingScope scope, bool selectedOnly)
 {
-    const int* tab;
-    if (opt < 0) {
-        tab = tab2;
-        opt *= -1;
-    } else {
-        tab = tab1;
-    }
-    int i = (pitch % 12) * 2 + ((opt & (1 << idx)) >> idx);
-    assert(i >= 0 && i < 24);
-    return tab[i];
-}
-
-//---------------------------------------------------------
-//   computeWindow
-//---------------------------------------------------------
-
-int computeWindow(const std::vector<Note*>& notes, int start, int end)
-{
-    int p   = 10000;
-    int idx = -1;
-    int pitch[10];
-    int key[10];
-
-    int i = start;
-    int k = 0;
-    while (i < end) {
-        pitch[k] = notes[i]->pitch() % 12;
-        Fraction tick = notes[i]->chord()->tick();
-        key[k]   = int(notes[i]->staff()->key(tick)) + 7;
-        if (key[k] < 0 || key[k] > 14) {
-            LOGD("illegal key at tick %d: %d, window %d-%d",
-                 tick.ticks(), key[k] - 7, start, end);
-            return 0;
-            // abort();
+    std::vector<SpellingAttack> phrase;
+    bool editable = false;
+    const auto flush = [&]() {
+        if (editable) {
+            optimizePhrase(phrase, scope, false);
         }
-        ++k;
-        ++i;
-    }
-
-    for (; k < 10; ++k) {
-        pitch[k] = pitch[k - 1];
-        key[k]   = key[k - 1];
-    }
-
-    for (i = 0; i < 512; ++i) {
-        int pa    = 0;
-        int pb    = 0;
-        int l     = pitch[0] * 2 + (i & 1);
-        assert(l >= 0 && l <= static_cast<int>(sizeof(tab1) / sizeof(*tab1)));
-        int lof1a = tab1[l];
-        int lof1b = tab2[l];
-
-        for (k = 1; k < 10; ++k) {
-            int l1 = pitch[k] * 2 + ((i & (1 << k)) >> k);
-            assert(l1 >= 0 && l1 <= static_cast<int>(sizeof(tab1) / sizeof(*tab1)));
-            int lof2a = tab1[l1];
-            int lof2b = tab2[l1];
-            pa += penalty(lof1a, lof2a, key[k]);
-            pb += penalty(lof1b, lof2b, key[k]);
-            lof1a = lof2a;
-            lof1b = lof2b;
+        phrase.clear();
+        editable = false;
+    };
+    const auto inRange = [&](const Note* n) {
+        return (!selectedOnly || n->selected()) && n->track() == track && n->tick() >= start->tick() && n->tick() < end;
+    };
+    const auto append = [&](Chord* chord) {
+        if (!canSpell(chord)) {
+            flush();
+            return;
         }
-        if (pa < pb) {
-            if (pa < p) {
-                p   = pa;
-                idx = i;
-            }
-        } else {
-            if (pb < p) {
-                p   = pb;
-                idx = i * -1;
+        const Instrument* instrument = chord->part()->instrument(chord->tick());
+        if (!phrase.empty()) {
+            const Chord* prev = phrase.back().chord;
+            if (prev->part()->instrument(prev->tick()) != instrument
+                || (prev->measure() != chord->measure() && (prev->measure()->repeatEnd() || chord->measure()->repeatStart()))) {
+                flush();
             }
         }
-    }
-/*      LOGD("compute window\n   ");
-      for (int i = 0; i < 10; ++i)
-            LOGD("%2d ", pitch[i]);
-      LOGD("\n   ");
-      for (int i = 0; i < 10; ++i)
-            LOGD("%2d ", key[i]);
-      LOGD("\n   ");
-      for (int i = 0; i < 10; ++i)
-            LOGD("%2d ", tpc(i, pitch[i], idx));
-*/
-    return idx;
-}
-
-//---------------------------------------------------------
-//   changeAllTpcs
-//---------------------------------------------------------
-
-void changeAllTpcs(Note* n, int tpc1)
-{
-    if (!n) {
-        return;
-    }
-    Interval v;
-    Fraction tick = n->chord() ? n->chord()->tick() : Fraction(-1, 1);
-    if (n->part() && n->part()->instrument(tick)) {
-        v = n->staff()->transpose(tick);
-        v.flip();
-    }
-    int tpc2 = Transpose::transposeTpc(tpc1, v, true);
-    n->undoChangeProperty(Pid::TPC1, tpc1);
-    n->undoChangeProperty(Pid::TPC2, tpc2);
-    for (Note* tied : n->tiedNotes()) {
-        tied->undoChangeProperty(Pid::TPC1, tpc1);
-        tied->undoChangeProperty(Pid::TPC2, tpc2);
-    }
-}
-
-//---------------------------------------------------------
-//   spell
-//---------------------------------------------------------
-
-void Score::spellNotelist(std::vector<Note*>& notes)
-{
-    int n = int(notes.size());
-
-    int start = 0;
-    while (start < n) {
-        int end = start + WINDOW;
-        if (end > n) {
-            end = n;
-        }
-        int opt = computeWindow(notes, start, end);
-        const int* tab;
-        if (opt < 0) {
-            tab = tab2;
-            opt *= -1;
-        } else {
-            tab = tab1;
-        }
-
-        if (start == 0) {
-            changeAllTpcs(notes[0], tab[(notes[0]->pitch() % 12) * 2 + (opt & 1)]);
-            if (n > 1) {
-                changeAllTpcs(notes[1], tab[(notes[1]->pitch() % 12) * 2 + ((opt & 2) >> 1)]);
+        SpellingAttack attack { chord, {}, {} };
+        bool mutableAttack = false;
+        for (Note* note : chord->notes()) {
+            // A tie is one attack. Never change only half a chain or write
+            // beyond the selected range, even across an instrument change.
+            if (note->tieBack() || !canSpell(note)) {
+                continue;
             }
-            if (n > 2) {
-                changeAllTpcs(notes[2], tab[(notes[2]->pitch() % 12) * 2 + ((opt & 4) >> 2)]);
+            bool fixed = !inRange(note);
+            if (!fixed && note->tieFor()) {
+                for (const Note* tied : note->tiedNotes()) {
+                    if (!inRange(tied) || !canSpell(tied) || !canSpell(tied->chord())
+                        || tied->part()->instrument(tied->tick()) != instrument) {
+                        fixed = true;
+                        break;
+                    }
+                }
+            }
+            attack.notes.push_back(note);
+            attack.fixed.push_back(fixed);
+            mutableAttack |= !fixed;
+        }
+        if (attack.notes.empty()) {
+            return;
+        }
+        // Keep exactly one fixed boundary on either side of a selection.
+        if (!mutableAttack && !editable) {
+            phrase.clear();
+        }
+        phrase.push_back(std::move(attack));
+        editable |= mutableAttack;
+        if (!mutableAttack && editable) {
+            SpellingAttack boundary = phrase.back();
+            flush();
+            phrase.push_back(std::move(boundary));
+        }
+    };
+    for (Segment* s = start; s && s->tick() < end; s = s->next1(SegmentType::ChordRest)) {
+        EngravingItem* e = s->element(track);
+        if (!e) {
+            continue;
+        }
+        if (!e->isChord()) {
+            flush();
+            continue;
+        }
+        Chord* chord = toChord(e);
+        for (Chord* g : chord->graceNotes()) {
+            if (g->isGraceBefore()) {
+                append(g);
             }
         }
-        if ((end - start) >= 6) {
-            changeAllTpcs(notes[start + 3], tab[(notes[start + 3]->pitch() % 12) * 2 + ((opt & 8) >> 3)]);
-            changeAllTpcs(notes[start + 4], tab[(notes[start + 4]->pitch() % 12) * 2 + ((opt & 16) >> 4)]);
-            changeAllTpcs(notes[start + 5], tab[(notes[start + 5]->pitch() % 12) * 2 + ((opt & 32) >> 5)]);
-        }
-        if (end == n) {
-            int n1 = end - start;
-            int k;
-            switch (n1 - 6) {
-            case 3:
-                k = end - start - 3;
-                changeAllTpcs(notes[end - 3], tab[(notes[end - 3]->pitch() % 12) * 2 + ((opt & (1 << k)) >> k)]);
-                [[fallthrough]];
-            case 2:
-                k = end - start - 2;
-                changeAllTpcs(notes[end - 2], tab[(notes[end - 2]->pitch() % 12) * 2 + ((opt & (1 << k)) >> k)]);
-                [[fallthrough]];
-            case 1:
-                k = end - start - 1;
-                changeAllTpcs(notes[end - 1], tab[(notes[end - 1]->pitch() % 12) * 2 + ((opt & (1 << k)) >> k)]);
+        append(chord);
+        for (Chord* g : chord->graceNotes()) {
+            if (g->isGraceAfter()) {
+                append(g);
             }
-            break;
         }
-        // advance to next window
-        start += 3;
     }
+    flush();
 }
 
 //---------------------------------------------------------
@@ -1545,38 +1122,6 @@ Key clampKey(Key key, PreferSharpFlat prefer)
     }
 
     return key;
-}
-
-int bestEnharmonicFit(const std::vector<int> tpcs, Key key)
-{
-    int keyIndex = int(key) - int(Key::MIN);
-    if (keyIndex < 0 || keyIndex >= int(Key::NUM_OF)) {
-        return tpcs.front();
-    }
-
-    // Highest penalty in enharmonicSpelling available (100) + 1
-    int bestPenalty = 101;
-    int closestTpc = Tpc::TPC_INVALID;
-
-    for (int tpc : tpcs) {
-        if (tpc == Tpc::TPC_INVALID) {
-            continue;
-        }
-
-        int lof = tpc - Tpc::TPC_MIN;
-        if (lof < 0 || lof >= 34) {
-            continue;
-        }
-
-        int penalty = enharmonicSpelling[keyIndex][lof];
-
-        if (penalty < bestPenalty) {
-            bestPenalty = penalty;
-            closestTpc = tpc;
-        }
-    }
-
-    return closestTpc;
 }
 
 int key2Tpc(Key key)

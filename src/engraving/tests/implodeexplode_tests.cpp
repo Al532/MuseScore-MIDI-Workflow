@@ -22,7 +22,12 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
+
+#include "engraving/dom/chord.h"
 #include "engraving/dom/masterscore.h"
+#include "engraving/dom/measure.h"
+#include "engraving/dom/note.h"
 #include "engraving/editing/undo.h"
 
 #include "utils/scorerw.h"
@@ -99,6 +104,39 @@ void Engraving_ImplodeExplodeTests::testUndoImplode(String filename)
     EXPECT_TRUE(ScoreComp::saveCompareScore(score, writeFile2, reference2));
 
     delete score;
+}
+
+TEST_F(Engraving_ImplodeExplodeTests, optimizeOutputAndUndoTogether)
+{
+    for (auto scope : { SpellingScope::NONE, SpellingScope::TRANSPOSED, SpellingScope::BOTH }) {
+        SCOPED_TRACE(int(scope));
+        std::unique_ptr<MasterScore> score(ScoreRW::readScore(IMPLODEEXP_DATA_DIR + u"undoExplode.mscx"));
+        ASSERT_TRUE(score);
+        score->doLayout();
+        score->style().set(Sid::spellingForbidDoubles, true);
+        score->style().set(Sid::spellingRarePenalty, 5);
+        Chord* source = score->firstMeasure()->findChord(Fraction(0, 1), 0);
+        ASSERT_TRUE(source);
+        ASSERT_EQ(source->notes().size(), 4u);
+        score->startCmd(TranslatableString::untranslatable("Prepare four B-flat trumpets"));
+        score->undoChangePitch(source->upNote(), 72, TPC_B_S, TPC_C_SS);
+        score->cmdSelectAll();
+        score->endCmd();
+
+        score->startCmd(TranslatableString::untranslatable("Explode and optimize"));
+        ASSERT_TRUE(score->cmdExplode(scope));
+        score->endCmd();
+        ASSERT_EQ(source->notes().size(), 1u);
+        EXPECT_EQ(source->upNote()->pitch(), 72);
+        EXPECT_EQ(source->upNote()->tpc1(), scope == SpellingScope::BOTH ? TPC_C : TPC_B_S);
+        EXPECT_EQ(source->upNote()->tpc2(), scope == SpellingScope::NONE ? TPC_C_SS : TPC_D);
+
+        EditData ed;
+        score->undoStack()->undo(&ed);
+        ASSERT_EQ(source->notes().size(), 4u);
+        EXPECT_EQ(source->upNote()->tpc1(), TPC_B_S);
+        EXPECT_EQ(source->upNote()->tpc2(), TPC_C_SS);
+    }
 }
 
 TEST_F(Engraving_ImplodeExplodeTests, undoExplode)

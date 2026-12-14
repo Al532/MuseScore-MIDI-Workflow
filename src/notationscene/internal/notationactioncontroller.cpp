@@ -34,7 +34,9 @@
 #include "translation.h"
 #include "log.h"
 
+#include <QCursor>
 #include <QGuiApplication>
+#include <QMenu>
 
 using namespace mu;
 using namespace muse;
@@ -383,14 +385,49 @@ void NotationActionController::init()
 
     registerAction("concert-pitch", &Controller::toggleConcertPitch);
 
-    registerAction("explode", &Interaction::explodeSelectedStaff);
+    registerAction("explode", [this]() {
+        const auto interaction = currentNotationInteraction();
+        if (!interaction || !interaction->selection()->isRange()) {
+            return;
+        }
+
+        QMenu menu;
+        menu.addSection(muse::qtrc("notation", "Optimize each melody after exploding?"));
+        QAction* unchanged = menu.addAction(muse::qtrc("notation", "Explode without optimization"));
+        QAction* written = menu.addAction(muse::qtrc("notation", "Transposed pitch only"));
+        QAction* both = menu.addAction(muse::qtrc("notation", "Concert and transposed pitch"));
+        QAction* choice = menu.exec(QCursor::pos());
+        if (!choice || interaction != currentNotationInteraction()) {
+            return;
+        }
+        using Scope = engraving::SpellingScope;
+        if (choice == unchanged || choice == written || choice == both) {
+            interaction->explodeSelectedStaff(choice == unchanged ? Scope::NONE : choice == written ? Scope::TRANSPOSED : Scope::BOTH);
+            seekSelectedElement();
+        }
+    });
     registerAction("implode", &Interaction::implodeSelectedStaff);
     registerAction("extend-to-next-note", &Interaction::extendToNextNote);
     registerAction("time-delete", &Interaction::removeSelectedRange);
     registerAction("del-empty-measures", &Interaction::removeEmptyTrailingMeasures);
     registerAction("slash-fill", &Interaction::fillSelectionWithSlashes);
     registerAction("slash-rhythm", &Interaction::replaceSelectedNotesWithSlashes);
-    registerAction("pitch-spell", &Interaction::spellPitches);
+    registerAction("pitch-spell", [this]() {
+        const auto interaction = currentNotationInteraction();
+        if (!interaction) {
+            return;
+        }
+
+        QMenu menu;
+        menu.addSection(muse::qtrc("notation", "Optimize enharmonic spelling"));
+        QAction* displayed = menu.addAction(muse::qtrc("notation", "Displayed pitch only"));
+        QAction* both = menu.addAction(muse::qtrc("notation", "Concert and transposed pitch"));
+        QAction* choice = menu.exec(QCursor::pos());
+        if ((choice == displayed || choice == both) && interaction == currentNotationInteraction()) {
+            interaction->spellPitches(choice == displayed ? engraving::SpellingScope::DISPLAYED : engraving::SpellingScope::BOTH);
+            seekSelectedElement();
+        }
+    });
     registerAction("pitch-spell-sharps", &Interaction::spellPitchesWithSharps);
     registerAction("pitch-spell-flats", &Interaction::spellPitchesWithFlats);
     registerAction("reset-groupings", &Interaction::regroupNotesAndRests);

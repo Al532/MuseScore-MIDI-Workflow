@@ -29,6 +29,8 @@ AccidentalsPageModel::AccidentalsPageModel(QObject* parent)
     StyleId::courtesyAccidentalsEnabled,
     StyleId::courtesyAccidentalMeasures,
     StyleId::parenthesizeCourtesyAccidentals,
+    StyleId::spellingForbidDoubles,
+    StyleId::spellingRarePenalty,
     StyleId::midiChordHomonymPenalty,
     StyleId::midiChordKeyInfluence,
     StyleId::midiMelodicKeyWeight,
@@ -60,6 +62,16 @@ StyleItem* AccidentalsPageModel::courtesyAccidentalMeasures() const
 StyleItem* AccidentalsPageModel::parenthesizeCourtesyAccidentals() const
 {
     return styleItem(StyleId::parenthesizeCourtesyAccidentals);
+}
+
+StyleItem* AccidentalsPageModel::spellingForbidDoubles() const
+{
+    return styleItem(StyleId::spellingForbidDoubles);
+}
+
+StyleItem* AccidentalsPageModel::spellingRarePenalty() const
+{
+    return styleItem(StyleId::spellingRarePenalty);
 }
 
 StyleItem* AccidentalsPageModel::midiChordHomonymPenalty() const

@@ -27113,6 +27113,30 @@ Si le problème persiste, suivez les étapes indiquées dans le lien de dépanna
 <context>
     <name>notation</name>
     <message>
+        <source>Optimize each melody after exploding?</source>
+        <translation>Optimiser chaque ligne mélodique après l’éclatement ?</translation>
+    </message>
+    <message>
+        <source>Explode without optimization</source>
+        <translation>Éclater sans optimiser</translation>
+    </message>
+    <message>
+        <source>Transposed pitch only</source>
+        <translation>En sons transposés uniquement</translation>
+    </message>
+    <message>
+        <source>Concert and transposed pitch</source>
+        <translation>En ut et en sons transposés</translation>
+    </message>
+    <message>
+        <source>Optimize enharmonic spelling</source>
+        <translation>Optimiser les enharmonies</translation>
+    </message>
+    <message>
+        <source>Displayed pitch only</source>
+        <translation>Vue affichée uniquement</translation>
+    </message>
+    <message>
         <location filename="../../src/appshell/qml/MuseScore/AppShell/NotationPage/NotationPage.qml" line="366"/>
         <source>History</source>
         <translation>Historique</translation>
@@ -29301,6 +29325,42 @@ Si le problème persiste, suivez les étapes indiquées dans le lien de dépanna
 </context>
 <context>
     <name>notation/editstyle/accidentals</name>
+    <message>
+        <source>Enharmonic spelling</source>
+        <translation>Écriture enharmonique</translation>
+    </message>
+    <message>
+        <source>Classical</source>
+        <translation>Classique</translation>
+    </message>
+    <message>
+        <source>Jazz</source>
+        <translation>Jazz</translation>
+    </message>
+    <message>
+        <source>Forbid double sharps and double flats</source>
+        <translation>Interdire les doubles dièses et les doubles bémols</translation>
+    </message>
+    <message>
+        <source>Penalty for E♯, B♯, F♭ and C♭:</source>
+        <translation>Pénalité pour mi♯, si♯, fa♭ et do♭ :</translation>
+    </message>
+    <message>
+        <source>Same-note-name penalty:</source>
+        <translation>Pénalité pour les notes homonymes :</translation>
+    </message>
+    <message>
+        <source>Chord key signature influence:</source>
+        <translation>Influence de l’armure sur les accords :</translation>
+    </message>
+    <message>
+        <source>Melodic key signature weight:</source>
+        <translation>Poids de l’armure dans la mélodie :</translation>
+    </message>
+    <message>
+        <source>Melodic interval weight:</source>
+        <translation>Poids des intervalles mélodiques :</translation>
+    </message>
     <message>
         <location filename="../../src/notationscene/qml/MuseScore/NotationScene/styledialog/AccidentalsPage.qml" line="45"/>
         <source>Accidentals</source>

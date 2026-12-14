@@ -235,6 +235,8 @@ set(DOM_SRC
     ${CMAKE_CURRENT_LIST_DIR}/pickscrape.h
     ${CMAKE_CURRENT_LIST_DIR}/pitchspelling.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pitchspelling.h
+    ${CMAKE_CURRENT_LIST_DIR}/spellingoptimizer.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/spellingoptimizer.h
     ${CMAKE_CURRENT_LIST_DIR}/playcounttext.cpp
     ${CMAKE_CURRENT_LIST_DIR}/playcounttext.h
     ${CMAKE_CURRENT_LIST_DIR}/playtechannotation.cpp

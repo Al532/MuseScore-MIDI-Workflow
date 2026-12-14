@@ -78,8 +78,6 @@ enum class NoteCaseType : signed char {
 
 extern int pitch2tpc(int pitch, Key, Prefer prefer);
 
-extern int computeWindow(const std::vector<Note*>& notes, int start, int end);
-extern int tpc(int idx, int pitch, int opt);
 extern String tpc2name(int tpc, NoteSpellingType spelling, NoteCaseType noteCase, bool explicitAccidental = false, bool full = false);
 extern void tpc2name(int tpc, NoteSpellingType noteSpelling, NoteCaseType noteCase, String& s, String& acc, bool explicitAccidental = false,
                      bool full = false);
@@ -106,8 +104,8 @@ extern int convertNote(const String& s, NoteSpellingType noteSpelling, NoteCaseT
 class Chord;
 class Note;
 
-void spellMidiMelody(Note* note);
-void spellMidiChord(Chord* chord);
+enum class SpellingScope { NONE, DISPLAYED, TRANSPOSED, BOTH };
+void optimizeMidiSpelling(Note* entered, bool addToChord);
 std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin,
                                                           bool both);
 

@@ -6345,14 +6345,14 @@ void NotationInteraction::addTimeSignature(Measure* measure, staff_idx_t staffIn
     apply();
 }
 
-void NotationInteraction::explodeSelectedStaff()
+void NotationInteraction::explodeSelectedStaff(engraving::SpellingScope scope)
 {
     if (!selection()->isRange()) {
         return;
     }
 
     startEdit(TranslatableString("undoableAction", "Explode"));
-    if (score()->cmdExplode()) {
+    if (score()->cmdExplode(scope)) {
         apply();
     } else {
         rollback();
@@ -6492,10 +6492,10 @@ void NotationInteraction::changeEnharmonicSpelling(bool both, bool currentOnlyIn
     apply();
 }
 
-void NotationInteraction::spellPitches()
+void NotationInteraction::spellPitches(engraving::SpellingScope scope)
 {
     startEdit(TranslatableString("undoableAction", "Optimize enharmonic spelling"));
-    score()->spell();
+    score()->spell(scope);
     apply();
 }
 

@@ -57,6 +57,7 @@
 #include "guitarbend.h"
 #include "input.h"
 #include "mscore.h"
+#include "pitchspelling.h"
 #include "property.h"
 #include "rootitem.h"
 #include "scoreorder.h"
@@ -486,7 +487,6 @@ public:
     void undoChangeElement(EngravingItem* oldElement, EngravingItem* newElement);
     void undoChangePitch(Note* note, int pitch, int tpc1, int tpc2);
     void undoChangeFretting(Note* note, int pitch, int string, int fret, int tpc1, int tpc2);
-    void spellNotelist(std::vector<Note*>& notes);
     void undoChangeTpc(Note* note, int tpc);
     void undoChangeChordRestLen(ChordRest* cr, const TDuration&);
     void undoExchangeVoice(Measure* measure, voice_idx_t val1, voice_idx_t val2, staff_idx_t staff1, staff_idx_t staff2);
@@ -722,7 +722,7 @@ public:
     bool isOpen() const;
     void setIsOpen(bool open);
 
-    void spell();
+    void spell(SpellingScope scope = SpellingScope::BOTH);
     void spellWithSharpsOrFlats(Prefer prefer);
     void changeEnharmonicSpelling(bool both);
     void cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch);
@@ -1017,7 +1017,7 @@ public:
 
     void cmdInsertClef(Clef* clef, ChordRest* cr);
 
-    bool cmdExplode();
+    bool cmdExplode(SpellingScope scope = SpellingScope::NONE);
     bool cmdImplode();
     void cmdSlashFill();
     void cmdSlashRhythm();
@@ -1104,6 +1104,7 @@ private:
 
     static std::set<Score*> validScores;
 
+    void optimizeTrack(track_idx_t track, Segment* start, const Fraction& end, SpellingScope scope, bool selectedOnly);
     Note* getSelectedNote();
     ChordRest* nextTrack(ChordRest* cr, bool skipMeasureRepeatRests = true);
     ChordRest* prevTrack(ChordRest* cr, bool skipMeasureRepeatRests = true);
