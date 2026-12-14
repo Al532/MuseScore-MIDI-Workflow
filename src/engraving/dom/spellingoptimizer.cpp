@@ -209,8 +209,8 @@ int residue(int tpc)
     return (tpc % TPC_DELTA_ENHARMONIC + TPC_DELTA_ENHARMONIC) % TPC_DELTA_ENHARMONIC;
 }
 
-// Prefer harmonic coherence, then preserve common tones in symmetric
-// chords. The melodic path breaks ties before the final spelling preferences.
+// Automatic search folds harmony into the melodic cost, keeping common
+// tones in symmetric chords first. Manual alternatives rank harmony first.
 struct Cost {
     double harmony = 0;
     int common = 0;
@@ -249,8 +249,11 @@ int readability(int tpc, const Settings& settings)
     return settings.avoidRare && rare ? settings.rarePenalty : 0;
 }
 
-Layer candidates(const Event& event, const Settings& settings, bool manual)
+enum class Search { AUTOMATIC, VIRTUAL_CHORD, MANUAL };
+
+Layer candidates(const Event& event, const Settings& settings, Search search)
 {
+    const bool manual = search == Search::MANUAL;
     Layer layer;
     std::array<bool, TPC_DELTA_ENHARMONIC> present {};
     Spelling current;
@@ -337,9 +340,12 @@ Layer candidates(const Event& event, const Settings& settings, bool manual)
                 cost.changes = 0;
             }
         }
-        // Harmony is the leading, purely local term. Prune strictly worse
-        // cuts before building edges. J still needs the non-winning choices.
-        if (!manual && !layer.choices.empty()) {
+        if (search == Search::AUTOMATIC) {
+            cost.melody += 0.5 * cost.harmony;
+            cost.harmony = 0;
+        }
+        // Keep only the best harmonic cuts for the virtual chord.
+        if (search == Search::VIRTUAL_CHORD && !layer.choices.empty()) {
             if (cost.harmony > layer.choices.front().cost.harmony) {
                 continue;
             }
@@ -419,6 +425,111 @@ void addContext(Layer& layer, const Event& event, const Context& context, const 
         }
     }
 }
+
+// Local tonic votes use only MIDI pitches, projected onto the twelve
+// consecutive fifths around the key signature.
+void addVotes(Layer& layer, const std::vector<Event>& events, size_t i, const Context& context)
+{
+    std::array<int, 12> histogram {};
+    int count = 0;
+    const auto add = [&](const Event& e) {
+        for (const Pitch& note : e.notes) {
+            ++histogram[residue(note.pitch)];
+            ++count;
+        }
+    };
+    for (size_t d = 1; d <= 16; ++d) {
+        if (d <= i) {
+            add(events[i - d]);
+        }
+        if (i + d < events.size()) {
+            add(events[i + d]);
+        }
+        if (d <= context.previous.size()) {
+            add(context.previous[d - 1]);
+        }
+    }
+    if (!count) {
+        return;
+    }
+    const int low = TPC_E_B + int(events[i].key);
+    constexpr int offset[] = { 0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5 };
+    for (Choice& c : layer.choices) {
+        double score = 0;
+        for (int t : c.tpcs) {
+            for (int pc = 0; pc < 12; ++pc) {
+                const int tonic = low + residue(TPC_C + 7 * pc - low);
+                if (t != tonic + offset[residue(7 * (t - tonic))]) {
+                    score += double(histogram[pc]) / count;
+                }
+            }
+        }
+        if (!c.tpcs.empty()) {
+            c.cost.melody += score / c.tpcs.size();
+        }
+    }
+}
+
+// Treat a short monodic run as a chord. Earlier spellings are fixed,
+// and successive notes may share a letter (e.g. B, B-flat, A).
+void addHorizontalCost(Layer& layer, const Event& event, const Context& context, Settings settings)
+{
+    if (event.notes.size() != 1 || event.notes.front().fixed) {
+        return;
+    }
+    Event chord = event;
+    for (const Event& previous : context.previous) {
+        if (chord.notes.size() >= 5 || previous.key != event.key || previous.notes.size() != 1) {
+            break;
+        }
+        chord.notes.push_back(previous.notes.front());
+        chord.notes.back().fixed = true;
+    }
+    if (chord.notes.size() < 3) {
+        return;
+    }
+    settings.homonymPenalty = 0;
+    const Layer best = candidates(chord, settings, Search::VIRTUAL_CHORD);
+    for (Choice& c : layer.choices) {
+        if (std::none_of(best.choices.begin(), best.choices.end(), [&](const Choice& b) {
+            return b.tpcs.front() == c.tpcs.front();
+        })) {
+            c.cost.melody += 1;
+        }
+    }
+}
+
+// Meredith (2006), PS13 stage 1. Chroma and diatonic index zero are A.
+// The post window includes the current note. Ties favour the lowest index.
+Spelling ps13(const std::vector<int>& pitches, size_t pre, size_t post)
+{
+    constexpr int initial[] = { 0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6 };
+    constexpr int steps[] = { 0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6 };
+    constexpr int natural[] = { TPC_A, TPC_B, TPC_C, TPC_D, TPC_E, TPC_F, TPC_G };
+    const int first = residue(pitches.front() - 21);
+    std::array<int, 12> counts {};
+    for (size_t j = 0; j < std::min(post, pitches.size()); ++j) {
+        ++counts[residue(pitches[j] - 21)];
+    }
+    Spelling result;
+    result.reserve(pitches.size());
+    for (size_t i = 0; i < pitches.size(); ++i) {
+        std::array<int, 7> votes {};
+        for (int k = 0; k < 12; ++k) {
+            const int tonic = initial[first] - steps[residue(first - k)];
+            votes[(tonic + steps[residue(pitches[i] - 21 - k)] + 7) % 7] += counts[k];
+        }
+        const int letter = natural[std::max_element(votes.begin(), votes.end()) - votes.begin()];
+        result.push_back(letter + 7 * (residue(pitches[i] - 7 * (letter - TPC_C) + 6) - 6));
+        if (i >= pre) {
+            --counts[residue(pitches[i - pre] - 21)];
+        }
+        if (i + post < pitches.size()) {
+            ++counts[residue(pitches[i + post] - 21)];
+        }
+    }
+    return result;
+}
 }
 
 std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings& settings, const Context& context)
@@ -429,8 +540,10 @@ std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings&
     std::vector<Layer> layers;
     layers.reserve(events.size());
     for (size_t i = 0; i < events.size(); ++i) {
-        Layer& layer = layers.emplace_back(candidates(events[i], settings, false));
+        Layer& layer = layers.emplace_back(candidates(events[i], settings, Search::AUTOMATIC));
+        addVotes(layer, events, i, context);
         if (events.size() == 1) {
+            addHorizontalCost(layer, events[i], context, settings);
             addContext(layer, events[i], context, settings);
         }
         if (!i) {
@@ -473,9 +586,72 @@ std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings&
     return result;
 }
 
+std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings)
+{
+    auto path = optimize(events, settings);
+    std::vector<int> pitches;
+    for (const Event& event : events) {
+        for (const Pitch& note : event.notes) {
+            pitches.push_back(note.pitch);
+        }
+    }
+    if (events.size() < 2 || pitches.empty()) {
+        return path;
+    }
+    auto first = ps13(pitches, 10, 42);
+    auto second = ps13(pitches, 33, 25);
+    // PS13's first pitch can put an entire phrase on the wrong side of
+    // the circle. Resolve this ambiguity against the local optimizer.
+    const auto align = [&](Spelling& prediction) {
+        int balance = 0;
+        size_t k = 0;
+        for (const Spelling& chord : path) {
+            for (int t : chord) {
+                const int diff = t - prediction[k++];
+                balance += (diff == 12) - (diff == -12);
+            }
+        }
+        if (std::abs(balance) > int(pitches.size() / 2)) {
+            for (int& t : prediction) {
+                t += balance > 0 ? 12 : -12;
+            }
+        }
+    };
+    align(first);
+    align(second);
+    size_t k = 0;
+    for (size_t i = 0; i < events.size(); ++i) {
+        Spelling proposed = path[i];
+        for (size_t j = 0; j < proposed.size(); ++j, ++k) {
+            const Pitch& note = events[i].notes[j];
+            const int local = path[i][j];
+            // The local path breaks ties. In short phrases even unanimous
+            // windows can drift. Require support from the input spelling
+            // or a simpler accidental before overriding the local path.
+            const int t = first[k];
+            const bool rareOrDouble = local < TPC_G_B || local > TPC_A_S;
+            if (!note.fixed && t == second[k] && t >= TPC_G_B && t <= TPC_A_S
+                && (t == note.tpc || rareOrDouble)) {
+                proposed[j] = t;
+            }
+        }
+        if (proposed != path[i]) {
+            // A note-wise majority must still form a legal chord cut,
+            // including octave doublings and any unselected notes.
+            const Layer allowed = candidates(events[i], settings, Search::AUTOMATIC);
+            if (std::any_of(allowed.choices.begin(), allowed.choices.end(), [&](const Choice& c) {
+                return c.tpcs == proposed;
+            })) {
+                path[i] = std::move(proposed);
+            }
+        }
+    }
+    return path;
+}
+
 std::vector<Spelling> alternatives(const Event& event, const Settings& settings, const Context& context)
 {
-    Layer layer = candidates(event, settings, true);
+    Layer layer = candidates(event, settings, Search::MANUAL);
     addContext(layer, event, context, settings);
     std::stable_sort(layer.choices.begin(), layer.choices.end(), [](const Choice& a, const Choice& b) {
         return a.cost < b.cost;

@@ -555,7 +555,11 @@ static void optimizePhrase(const std::vector<SpellingAttack>& phrase, SpellingSc
             }
             events.push_back(std::move(event));
         }
-        const auto context = live && settings.intervalWeight ? spellingContext(first, concert) : spelling::Context {};
+        if (!live) {
+            return spelling::optimizeGlobal(events, settings);
+        }
+        auto context = spellingContext(first, concert);
+        context.next.clear();
         return spelling::optimize(events, settings, context);
     };
 

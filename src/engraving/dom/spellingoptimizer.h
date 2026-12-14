@@ -60,5 +60,7 @@ struct Context {
 };
 
 std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings& settings, const Context& context = {});
+// Whole-phrase search with two PS13 windows. Never used for live input.
+std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings);
 std::vector<Spelling> alternatives(const Event& event, const Settings& settings, const Context& context);
 }

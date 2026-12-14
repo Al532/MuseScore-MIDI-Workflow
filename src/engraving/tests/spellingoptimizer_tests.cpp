@@ -133,4 +133,36 @@ TEST(Engraving_SpellingOptimizer, denseChordsPreservePitchClassesAndAreStable)
         EXPECT_TRUE(optimize(updated, settings) == path);
     }
 }
+
+TEST(Engraving_SpellingOptimizer, liveRunKeepsCorrectedNeighbours)
+{
+    const Event c { Key::C, { { 60, TPC_C } } };
+    const Event e { Key::C, { { 64, TPC_E } } };
+    const Event current { Key::C, { { 63, TPC_E_B } } };
+    const Context history { { e, c }, {} };
+    EXPECT_EQ(optimize({ current }, classical, history).front(), Spelling { TPC_E_B });
+    EXPECT_EQ(history.previous.front().notes.front().tpc, TPC_E);
+    EXPECT_EQ(history.previous.back().notes.front().tpc, TPC_C);
+}
+
+TEST(Engraving_SpellingOptimizer, globalConsensusPreservesInputAndFixedPitches)
+{
+    const Event c { Key::C, { { 60, TPC_C } } };
+    const Event e { Key::C, { { 64, TPC_E } } };
+    Event middle { Key::C, { { 63, TPC_E_B } } };
+    EXPECT_TRUE(optimizeGlobal({}, classical).empty());
+    EXPECT_EQ(optimize({ c, middle, e }, classical)[1], Spelling { TPC_D_S });
+    EXPECT_EQ(optimizeGlobal({ c, middle, e }, classical)[1], Spelling { TPC_E_B });
+    middle.notes.front() = { 63, TPC_D_S, true };
+    EXPECT_EQ(optimizeGlobal({ c, middle, e }, classical)[1], Spelling { TPC_D_S });
+}
+
+TEST(Engraving_SpellingOptimizer, globalWindowsCrossTheirBoundariesWithoutSplittingOctaves)
+{
+    const Event chord { Key::B_B, { { 63, TPC_E_B }, { 67, TPC_G }, { 75, TPC_E_B } } };
+    const std::vector<Event> phrase(48, chord);
+    for (const Spelling& row : optimizeGlobal(phrase, modern)) {
+        EXPECT_EQ(row, (Spelling { TPC_E_B, TPC_G, TPC_E_B }));
+    }
+}
 }
