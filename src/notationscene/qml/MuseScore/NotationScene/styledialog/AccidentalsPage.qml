@@ -110,6 +110,9 @@ StyledFlickable {
 
                     FlatButton {
                         text: qsTrc("notation/editstyle/accidentals", "Classical")
+                        toolTipTitle: text
+                        toolTipDescription: qsTrc("notation/editstyle/accidentals",
+                                                  "Allow double accidentals and apply no extra penalty to E♯, B♯, F♭ or C♭.")
                         onClicked: {
                             accidentalsPageModel.spellingForbidDoubles.value = false
                             accidentalsPageModel.spellingRarePenalty.value = 0
@@ -117,7 +120,10 @@ StyledFlickable {
                     }
 
                     FlatButton {
-                        text: qsTrc("notation/editstyle/accidentals", "Jazz")
+                        text: qsTrc("notation/editstyle/accidentals", "Modern")
+                        toolTipTitle: text
+                        toolTipDescription: qsTrc("notation/editstyle/accidentals",
+                                                  "For jazz, pop and rock. Forbid double accidentals and discourage E♯, B♯, F♭ and C♭.")
                         onClicked: {
                             accidentalsPageModel.spellingForbidDoubles.value = true
                             accidentalsPageModel.spellingRarePenalty.value = 5

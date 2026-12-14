@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.70">
   <Style>
+    <spellingForbidDoubles>1</spellingForbidDoubles>
+    <spellingRarePenalty>5</spellingRarePenalty>
     <pageWidth>8.26772</pageWidth>
     <pageHeight>11.6929</pageHeight>
     <pagePrintableWidth>7.08661</pagePrintableWidth>

@@ -29,7 +29,7 @@ using namespace mu::engraving::spelling;
 
 namespace {
 constexpr Settings classical { 4, 0.5, 4, 1, false, 0 };
-constexpr Settings jazz { 4, 0.5, 4, 1, true, 5 };
+constexpr Settings modern { 4, 0.5, 4, 1, true, 5 };
 
 TEST(Engraving_SpellingOptimizer, looksAheadAndCoversShortTails)
 {
@@ -58,23 +58,23 @@ TEST(Engraving_SpellingOptimizer, independentKeysAndOctaveDoubling)
     EXPECT_EQ(optimize({ written }, classical).front(), (Spelling { TPC_G_B, TPC_B_B, TPC_D_B, TPC_G_B }));
 }
 
-TEST(Engraving_SpellingOptimizer, jazzReadabilityIsSoftAndDoublesAreForbidden)
+TEST(Engraving_SpellingOptimizer, modernReadabilityIsSoftAndDoublesAreForbidden)
 {
     const Event triad { Key::C_S, { { 61, TPC_C_S }, { 65, TPC_E_S }, { 68, TPC_G_S } } };
     EXPECT_EQ(optimize({ triad }, classical).front(), (Spelling { TPC_C_S, TPC_E_S, TPC_G_S }));
-    EXPECT_EQ(optimize({ triad }, jazz).front(), (Spelling { TPC_D_B, TPC_F, TPC_A_B }));
+    EXPECT_EQ(optimize({ triad }, modern).front(), (Spelling { TPC_D_B, TPC_F, TPC_A_B }));
     for (int tpc : { TPC_C_B, TPC_F_B, TPC_E_S, TPC_B_S }) {
         Event e { Key::C, { { 60, tpc } } };
-        Settings neutral = jazz;
+        Settings neutral = modern;
         neutral.keyWeight = 0;
         EXPECT_NE(optimize({ e }, neutral).front()[0], tpc);
     }
     const Event leadingTone { Key::F_S, { { 65, TPC_F } } };
-    EXPECT_EQ(optimize({ leadingTone }, jazz).front()[0], TPC_E_S);
+    EXPECT_EQ(optimize({ leadingTone }, modern).front()[0], TPC_E_S);
     for (int key = -7; key <= 7; ++key) {
         for (int tpc = TPC_MIN; tpc <= TPC_MAX; ++tpc) {
             const Event e { Key(key), { { 60, tpc } } };
-            const int result = optimize({ e }, jazz).front()[0];
+            const int result = optimize({ e }, modern).front()[0];
             EXPECT_GE(result, TPC_F_B);
             EXPECT_LE(result, TPC_B_S);
             EXPECT_EQ((result - tpc) % 12, 0);
@@ -117,7 +117,7 @@ TEST(Engraving_SpellingOptimizer, denseChordsPreservePitchClassesAndAreStable)
         }
         events.push_back(std::move(chord));
     }
-    for (const Settings& settings : { classical, jazz }) {
+    for (const Settings& settings : { classical, modern }) {
         auto updated = events;
         const auto path = optimize(events, settings);
         ASSERT_EQ(path.size(), events.size());

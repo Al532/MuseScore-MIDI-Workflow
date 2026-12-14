@@ -29334,8 +29334,8 @@ Si le problème persiste, suivez les étapes indiquées dans le lien de dépanna
         <translation>Classique</translation>
     </message>
     <message>
-        <source>Jazz</source>
-        <translation>Jazz</translation>
+        <source>Modern</source>
+        <translation>Moderne</translation>
     </message>
     <message>
         <source>Forbid double sharps and double flats</source>
@@ -29411,6 +29411,14 @@ Si le problème persiste, suivez les étapes indiquées dans le lien de dépanna
     <message>
         <source>Put courtesy accidentals in parentheses</source>
         <translation>Mettre les altérations de précaution entre parenthèses</translation>
+    </message>
+    <message>
+        <source>Allow double accidentals and apply no extra penalty to E♯, B♯, F♭ or C♭.</source>
+        <translation>Autorise les doubles altérations et ne pénalise pas davantage mi♯, si♯, fa♭ et do♭.</translation>
+    </message>
+    <message>
+        <source>For jazz, pop and rock. Forbid double accidentals and discourage E♯, B♯, F♭ and C♭.</source>
+        <translation>Pour le jazz, la pop et le rock. Interdit les doubles altérations et pénalise mi♯, si♯, fa♭ et do♭.</translation>
     </message>
 </context>
 <context>
