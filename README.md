@@ -4,6 +4,14 @@
 
 ### MIDI input comparison
 
+
+
+https://github.com/user-attachments/assets/4e3cb76e-5381-4052-8de5-284ca42e1be1
+
+
+
+
+
 **MuseScore Studio** (official release) vs. **MuseScore MIDI Workflow** (custom fork)
 
 [![MIDI input comparison — MuseScore Studio on the left and MuseScore MIDI Workflow on the right](docs/midi-comparison.webp)](https://raw.githubusercontent.com/Al532/MuseScore-MIDI-Workflow/main/docs/MuseScore-MIDI-Workflow.mp4)
