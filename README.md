@@ -14,6 +14,12 @@ I’m a vibe coder, and my code changes get no human review. This fork lets me p
 - **Improved enharmonic respelling.** Whether you select a single note or an entire chord, press **J** to cycle through alternative spellings, with the most likely ones presented first based on the musical context.
 - **Automatic courtesy accidentals.** Courtesy accidentals are added in real time as you enter notes, without any manual intervention. Customize the lookback period, choose whether to display them in parentheses, and override individual accidentals as needed. Per-note overrides are saved with the score.
 
+**Same chord, same shortcut**
+
+| Original chord | MuseScore Studio 4.7.8 after **J** | MIDI Workflow after **J** |
+| :---: | :---: | :---: |
+| ![Original chord with two flats](docs/respelling-original.png) | ![Respelled chord with two double flats](docs/respelling-studio.png) | ![Respelled chord with four sharps](docs/respelling-workflow.png) |
+
 ## More workflow improvements
 
 - By default, pressing **J** in transposed view leaves the concert-pitch spelling intact, preventing accidental overwrites.
