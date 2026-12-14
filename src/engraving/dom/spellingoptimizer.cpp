@@ -586,17 +586,20 @@ std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings&
     return result;
 }
 
-std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings)
+static void applyPhraseConsensus(const std::vector<Event>& events, const Settings& settings,
+                                 std::vector<Spelling>& path, size_t begin, size_t end)
 {
-    auto path = optimize(events, settings);
+    if (end - begin < 2) {
+        return;
+    }
     std::vector<int> pitches;
-    for (const Event& event : events) {
-        for (const Pitch& note : event.notes) {
+    for (size_t i = begin; i < end; ++i) {
+        for (const Pitch& note : events[i].notes) {
             pitches.push_back(note.pitch);
         }
     }
-    if (events.size() < 2 || pitches.empty()) {
-        return path;
+    if (pitches.empty()) {
+        return;
     }
     auto first = ps13(pitches, 10, 42);
     auto second = ps13(pitches, 33, 25);
@@ -605,8 +608,8 @@ std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Set
     const auto align = [&](Spelling& prediction) {
         int balance = 0;
         size_t k = 0;
-        for (const Spelling& chord : path) {
-            for (int t : chord) {
+        for (size_t i = begin; i < end; ++i) {
+            for (int t : path[i]) {
                 const int diff = t - prediction[k++];
                 balance += (diff == 12) - (diff == -12);
             }
@@ -620,7 +623,7 @@ std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Set
     align(first);
     align(second);
     size_t k = 0;
-    for (size_t i = 0; i < events.size(); ++i) {
+    for (size_t i = begin; i < end; ++i) {
         Spelling proposed = path[i];
         for (size_t j = 0; j < proposed.size(); ++j, ++k) {
             const Pitch& note = events[i].notes[j];
@@ -644,6 +647,18 @@ std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Set
             })) {
                 path[i] = std::move(proposed);
             }
+        }
+    }
+}
+
+std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings)
+{
+    auto path = optimize(events, settings);
+    size_t begin = 0;
+    for (size_t i = 1; i <= events.size(); ++i) {
+        if (i == events.size() || events[i].startsAfterRest) {
+            applyPhraseConsensus(events, settings, path, begin, i);
+            begin = i;
         }
     }
     return path;

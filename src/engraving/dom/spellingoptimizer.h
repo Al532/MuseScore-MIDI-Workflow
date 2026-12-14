@@ -48,6 +48,7 @@ struct Pitch {
 struct Event {
     Key key;
     std::vector<Pitch> notes;
+    bool startsAfterRest = false; // Restart both PS13 windows, keeping the local path continuous.
 };
 
 using Spelling = std::vector<int>;
@@ -60,7 +61,7 @@ struct Context {
 };
 
 std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings& settings, const Context& context = {});
-// Whole-phrase search with two PS13 windows. Never used for live input.
+// One local search per section with two PS13 windows per phrase. Never used for live input.
 std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings);
 std::vector<Spelling> alternatives(const Event& event, const Settings& settings, const Context& context);
 }

@@ -532,6 +532,7 @@ struct SpellingAttack {
     Chord* chord;
     std::vector<Note*> notes;
     std::vector<bool> fixed;
+    bool startsAfterRest = false;
 };
 
 // Separate the search from score edits. A fixed neighbor can participate in
@@ -549,6 +550,7 @@ static void optimizePhrase(const std::vector<SpellingAttack>& phrase, SpellingSc
         events.reserve(phrase.size());
         for (const auto& attack : phrase) {
             spelling::Event event { spellingKey(attack.chord, concert), {} };
+            event.startsAfterRest = attack.startsAfterRest;
             for (size_t i = 0; i < attack.notes.size(); ++i) {
                 const Note* note = attack.notes[i];
                 event.notes.push_back({ spellingPitch(note, concert), concert ? note->tpc1() : note->tpc2(), attack.fixed[i] });
@@ -624,16 +626,31 @@ void optimizeMidiSpelling(Note* entered, bool addToChord)
     optimizePhrase({ attack }, SpellingScope::BOTH, true);
 }
 
+// A voice may be silent for several measures around a repeat.
+static bool crossesRepeat(const Measure* from, const Measure* to)
+{
+    while (from != to) {
+        const Measure* next = from->nextMeasure();
+        if (from->repeatEnd() || !next || next->repeatStart()) {
+            return true;
+        }
+        from = next;
+    }
+    return false;
+}
+
 void Score::optimizeTrack(track_idx_t track, Segment* start, const Fraction& end, SpellingScope scope, bool selectedOnly)
 {
     std::vector<SpellingAttack> phrase;
     bool editable = false;
+    bool pendingRest = false;
     const auto flush = [&]() {
         if (editable) {
             optimizePhrase(phrase, scope, false);
         }
         phrase.clear();
         editable = false;
+        pendingRest = false;
     };
     const auto inRange = [&](const Note* n) {
         return (!selectedOnly || n->selected()) && n->track() == track && n->tick() >= start->tick() && n->tick() < end;
@@ -647,7 +664,7 @@ void Score::optimizeTrack(track_idx_t track, Segment* start, const Fraction& end
         if (!phrase.empty()) {
             const Chord* prev = phrase.back().chord;
             if (prev->part()->instrument(prev->tick()) != instrument
-                || (prev->measure() != chord->measure() && (prev->measure()->repeatEnd() || chord->measure()->repeatStart()))) {
+                || crossesRepeat(prev->measure(), chord->measure())) {
                 flush();
             }
         }
@@ -680,6 +697,8 @@ void Score::optimizeTrack(track_idx_t track, Segment* start, const Fraction& end
         if (!mutableAttack && !editable) {
             phrase.clear();
         }
+        attack.startsAfterRest = pendingRest;
+        pendingRest = false;
         phrase.push_back(std::move(attack));
         editable |= mutableAttack;
         if (!mutableAttack && editable) {
@@ -691,6 +710,10 @@ void Score::optimizeTrack(track_idx_t track, Segment* start, const Fraction& end
     for (Segment* s = start; s && s->tick() < end; s = s->next1(SegmentType::ChordRest)) {
         EngravingItem* e = s->element(track);
         if (!e) {
+            continue;
+        }
+        if (e->isRest()) {
+            pendingRest = true;
             continue;
         }
         if (!e->isChord()) {

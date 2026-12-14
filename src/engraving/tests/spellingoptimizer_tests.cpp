@@ -157,6 +157,26 @@ TEST(Engraving_SpellingOptimizer, globalConsensusPreservesInputAndFixedPitches)
     EXPECT_EQ(optimizeGlobal({ c, middle, e }, classical)[1], Spelling { TPC_D_S });
 }
 
+TEST(Engraving_SpellingOptimizer, restsRestartConsensusButKeepLocalContext)
+{
+    const Event c { Key::C, { { 60, TPC_C } } };
+    const Event middle { Key::C, { { 63, TPC_E_B } }, true };
+    const Event e { Key::C, { { 64, TPC_E } }, true };
+    EXPECT_EQ(optimizeGlobal({ middle }, classical)[0], Spelling { TPC_E_B });
+    EXPECT_EQ(optimizeGlobal({ c, middle, e }, classical)[1], Spelling { TPC_D_S });
+}
+
+TEST(Engraving_SpellingOptimizer, consensusResumesAfterRestAtCorrectOffset)
+{
+    const Event chord { Key::C, { { 48, TPC_C }, { 55, TPC_G } } };
+    const Event c { Key::C, { { 60, TPC_C } }, true };
+    const Event middle { Key::C, { { 63, TPC_E_B } } };
+    const Event e { Key::C, { { 64, TPC_E } } };
+    const std::vector<Event> events { chord, c, middle, e };
+    EXPECT_EQ(optimize(events, classical)[2], Spelling { TPC_D_S });
+    EXPECT_EQ(optimizeGlobal(events, classical)[2], Spelling { TPC_E_B });
+}
+
 TEST(Engraving_SpellingOptimizer, globalWindowsCrossTheirBoundariesWithoutSplittingOctaves)
 {
     const Event chord { Key::B_B, { { 63, TPC_E_B }, { 67, TPC_G }, { 75, TPC_E_B } } };
