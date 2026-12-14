@@ -31,4 +31,6 @@ The MIDI chord spelling changes were also submitted upstream. [MuseScore pull re
 
 ## Disclaimer
 
-I’m a vibe coder, and my code changes get no human review. This fork lets me put my energy into improving my own workflow and iterate quickly, independently of upstream approval and MuseScore’s official release process. I’ll test every change extensively myself, since this is the version of MuseScore I’ll use.
+I’m a vibe coder. I use AI to develop this fork, and the code changes don’t undergo manual review. I use this version of MuseScore every day and personally test each change extensively.
+
+Maintaining my own fork lets me try out ideas and refine my workflow without waiting for upstream approval or the next official MuseScore release.
