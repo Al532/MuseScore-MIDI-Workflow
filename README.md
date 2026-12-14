@@ -31,6 +31,8 @@
 
 I test the spelling algorithms on piano scores by simulating step-time MIDI entry and counting how many presses of **J** it takes to match the original spellings. I also compare the results before and after running **Optimize enharmonic spelling**.
 
+[Explore the benchmarks, methodology and results.](https://github.com/Al532/MuseScore-Spelling-Benchmark)
+
 ## Disclaimer
 
 I’m a vibe coder. I use AI to develop this fork, and the code changes don’t undergo manual review. I use this version of MuseScore every day and personally test each change extensively.
