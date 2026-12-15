@@ -8,12 +8,13 @@
 
 [![MIDI input comparison — MuseScore Studio on the left and MuseScore MIDI Workflow on the right](docs/midi-comparison.webp)](https://raw.githubusercontent.com/Al532/MuseScore-MIDI-Workflow/main/docs/MuseScore-MIDI-Workflow.mp4)
 
-[![Windows 64-bit pre-releases](https://img.shields.io/badge/Windows_64--bit-Pre--releases-0969DA?style=for-the-badge)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases?q=MuseScore-MIDI-Workflow-Windows-x64)
+[![Download for Windows (64-bit)](https://img.shields.io/badge/Download_for_Windows-64--bit-0969DA?style=for-the-badge)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases/download/midi-windows/MuseScore-MIDI-Workflow-Windows-x64.zip)
 
-<!-- Replace this temporary link after verifying the permanent ZIP. -->
-**Direct download coming soon.** For now, download the Windows x64 ZIP under **Assets**. Extract the entire archive and run **MuseScore MIDI Workflow.exe**. No installation required.
+**No installation required.** Extract the entire ZIP to a new folder and run **MuseScore MIDI Workflow.exe**.
 
-MIDI Workflow keeps its settings separate from MuseScore Studio. [Optional profile import](buildscripts/midi/README.md#import-preferences-on-windows) is available in builds that include the new import dialog.
+MIDI Workflow keeps its settings separate from MuseScore Studio. To import your preferences, shortcuts and workspaces, close all MuseScore windows before starting MIDI Workflow. Choose **MuseScore Studio 4** when prompted, or keep the defaults. Your original profile stays unchanged.
+
+[Import settings later](buildscripts/midi/README.md#import-preferences-on-windows) · [Windows pre-releases and previous versions](https://github.com/Al532/MuseScore-MIDI-Workflow/releases)
 
 ## Highlights
 
