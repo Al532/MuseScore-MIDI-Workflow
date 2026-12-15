@@ -270,6 +270,19 @@ Layer candidates(const Event& event, const Settings& settings, Search search)
     }
 
     const int count = int(std::count(present.begin(), present.end(), true));
+    // A consistent, admissible fixed spelling constrains a pure octave
+    // doubling even when the key table strongly prefers its enharmonic.
+    if (count == 1) {
+        const auto anchor = std::find_if(event.notes.begin(), event.notes.end(), [](const Pitch& n) { return n.fixed; });
+        if (anchor != event.notes.end() && anchor->tpc >= (settings.forbidDoubles ? TPC_F_B : TPC_F_BB)
+            && anchor->tpc <= (settings.forbidDoubles ? TPC_B_S : TPC_B_SS)
+            && std::all_of(event.notes.begin(), event.notes.end(), [anchor](const Pitch& n) {
+                return !n.fixed || n.tpc == anchor->tpc;
+            })) {
+            layer.choices.push_back({ Spelling(current.size(), anchor->tpc), {} });
+            return layer;
+        }
+    }
     const int root = residue(current.front());
     bool diminished = true;
     bool augmented = true;

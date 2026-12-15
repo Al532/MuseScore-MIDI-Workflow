@@ -248,8 +248,17 @@ public:
 
     void setRole(AccidentalRole r) { m_role = r; }
     AccidentalRole role() const { return m_role; }
+    using EngravingItem::undoChangeProperty;
+    void undoChangeProperty(Pid id, const PropertyValue& value, PropertyFlags flags) override;
+    bool hasCustomCourtesyBracket() const { return m_customCourtesyBracket; }
     bool isAutomaticCourtesy() const { return m_automaticCourtesy; }
-    void setAutomaticCourtesy(bool value) { m_automaticCourtesy = value; }
+    void setAutomaticCourtesy(bool value)
+    {
+        m_automaticCourtesy = value;
+        if (!value) {
+            m_customCourtesyBracket = false;
+        }
+    }
 
     AccidentalBracket bracket() const { return m_bracket; }
     void setBracket(AccidentalBracket val) { m_bracket = val; }
@@ -323,6 +332,7 @@ private:
     AccidentalRole m_role = AccidentalRole::AUTO;
     bool m_isSmall = false;
     bool m_automaticCourtesy = false;
+    bool m_customCourtesyBracket = false;
     int m_stackingOrderOffset = 0;
 };
 

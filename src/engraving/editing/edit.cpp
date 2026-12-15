@@ -2073,6 +2073,11 @@ static void tieIntoRest(Score* score, Rest* rest)
     }
 
     const Chord* source = toChord(previous);
+    // A continuation copies both TPCs. They must describe the same
+    // sounding and written pitches at the destination.
+    if (source->part()->instrument(source->tick())->transpose() != rest->part()->instrument(tick)->transpose()) {
+        return;
+    }
     const auto& sourceNotes = source->notes();
     // Keep ties that already leave this chord, including ties to another voice or to a repeat.
     if (sourceNotes.empty() || std::any_of(sourceNotes.begin(), sourceNotes.end(), [](const Note* note) { return note->tieFor(); })) {

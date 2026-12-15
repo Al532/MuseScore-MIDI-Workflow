@@ -1037,7 +1037,7 @@ static int nextSingleEnharmonic(int tpc, int origin)
     return isEnharmonicCycleSpelling(origin) || firstAlternative == Tpc::TPC_INVALID ? origin : firstAlternative;
 }
 
-static int chordEnharmonicDelta(const std::vector<Note*>& notes, bool both)
+static int chordEnharmonicDelta(const std::vector<Note*>& notes)
 {
     int bestDelta = 0;
     std::pair<int, int> bestCost { std::numeric_limits<int>::max(), 0 };
@@ -1046,8 +1046,7 @@ static int chordEnharmonicDelta(const std::vector<Note*>& notes, bool both)
         bool valid = true;
         for (const Note* note : notes) {
             const int candidate = note->tpc() + delta;
-            if (!isEnharmonicCycleSpelling(candidate)
-                || (both && !tpcIsValid((note->concertPitch() ? note->tpc2() : note->tpc1()) + delta))) {
+            if (!isEnharmonicCycleSpelling(candidate)) {
                 valid = false;
                 break;
             }
@@ -1072,7 +1071,8 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
     for (Note* note : notes) {
         current.push_back(note->tpc());
         const auto& cycle = selection.enharmonicCycle(note);
-        if (cycle.last != note->tpc() || cycle.both != both) {
+        if (cycle.last != note->tpc() || cycle.both != both || cycle.concert != note->concertPitch()
+            || cycle.otherLast != (note->concertPitch() ? note->tpc2() : note->tpc1())) {
             continuing = false;
         }
     }
@@ -1081,7 +1081,10 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
     for (Note* note : notes) {
         auto& cycle = selection.enharmonicCycle(note);
         if (!continuing) {
-            cycle = { note->tpc(), note->tpc(), both };
+            for (Note* tied : note->tiedNotes()) {
+                const int other = tied->concertPitch() ? tied->tpc2() : tied->tpc1();
+                selection.enharmonicCycle(tied) = { tied->tpc(), tied->tpc(), other, other, tied->concertPitch(), both };
+            }
         }
         origin.push_back(cycle.origin);
     }
@@ -1091,7 +1094,7 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
     }
 
     if (selection.chordAnchorNote()) {
-        const auto alternatives = chordEnharmonicAlternatives(notes, origin, both);
+        const auto alternatives = chordEnharmonicAlternatives(notes, origin);
         if (!alternatives.empty()) {
             if (current == origin) {
                 return alternatives.front();
@@ -1110,7 +1113,7 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
     if (current != origin) {
         return origin;
     }
-    const int delta = chordEnharmonicDelta(notes, both);
+    const int delta = chordEnharmonicDelta(notes);
     for (int& tpc : current) {
         tpc += delta;
     }
@@ -1123,7 +1126,10 @@ void Score::cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch
     const bool updateBothSpellings = both && (!currentOnlyInTransposedPitch || style().styleB(Sid::concertPitch));
     Selection& selection = this->selection();
     std::map<Chord*, std::vector<Note*> > groups;
-    for (Note* note : selection.uniqueNotes(muse::nidx, /*tied*/ false)) {
+    auto selected = selection.uniqueNotes(muse::nidx, /*tied*/ false);
+    selected.sort([](const Note* a, const Note* b) { return a->tick() < b->tick(); });
+    std::unordered_set<const Note*> chains;
+    for (Note* note : selected) {
         const Staff* staff = note->staff();
         if (staff->part()->instrument(note->tick())->useDrumset()) {
             continue;
@@ -1139,14 +1145,17 @@ void Score::cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch
             continue;
         }
 
-        groups[note->chord()].push_back(note);
+        // Process a tie chain once, keeping the independent attacks in
+        // every later chord. Plan all groups before changing any TPC.
+        if (chains.insert(note->firstTiedNote()).second) {
+            groups[note->chord()].push_back(note);
+        }
     }
 
-    std::unordered_set<const Note*> changed;
     for (const auto& group : groups) {
         const auto& notes = group.second;
-        if (std::any_of(notes.begin(), notes.end(), [&changed](const Note* note) {
-            return note->centOffset() != 0.0 || !tpcIsValid(note->tpc()) || changed.count(note);
+        if (std::any_of(notes.begin(), notes.end(), [](const Note* note) {
+            return note->centOffset() != 0.0 || !tpcIsValid(note->tpc());
         })) {
             continue;
         }
@@ -1155,22 +1164,23 @@ void Score::cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch
         for (size_t i = 0; i < notes.size(); ++i) {
             Note* note = notes[i];
             const int tpc = target[i];
-            const int delta = tpc - note->tpc();
-            selection.enharmonicCycle(note).last = tpc;
-            if (delta == 0) {
+            const auto& cycle = selection.enharmonicCycle(note);
+            if (tpc == cycle.last) {
                 continue;
             }
+            const bool restoring = tpc == cycle.origin;
             for (Note* tied : note->tiedNotes()) {
-                if (!changed.insert(tied).second) {
-                    continue;
-                }
-                tied->undoSetTpc(tpc);
+                auto& state = selection.enharmonicCycle(tied);
+                state.last = restoring ? state.origin : tpc;
+                tied->undoSetTpc(state.last);
                 if (updateBothSpellings || tied->staff()->part()->instrument(tied->tick())->transpose().isZero()) {
-                    const int otherTpc = tied->concertPitch() ? tied->tpc2() : tied->tpc1();
-                    const int transposedTpc = notes.size() > 1 ? otherTpc + delta : tied->transposeTpc(tpc);
-                    if (tpcIsValid(transposedTpc)) {
-                        tied->undoChangeProperty(tied->concertPitch() ? Pid::TPC2 : Pid::TPC1, transposedTpc);
+                    // The two views may have been optimized independently.
+                    int other = restoring ? state.otherOrigin : tied->transposeTpc(tpc);
+                    if (!restoring && (other < Tpc::TPC_F_BB || other > Tpc::TPC_B_SS)) {
+                        other = clampEnharmonic(other, false);
                     }
+                    tied->undoChangeProperty(tied->concertPitch() ? Pid::TPC2 : Pid::TPC1, other);
+                    state.otherLast = other;
                 }
             }
         }

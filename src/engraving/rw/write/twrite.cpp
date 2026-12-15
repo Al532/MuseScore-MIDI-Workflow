@@ -599,6 +599,10 @@ void TWrite::writeItemProperties(const EngravingItem* item, XmlWriter& xml, Writ
 void TWrite::write(const Accidental* item, XmlWriter& xml, WriteContext& ctx)
 {
     xml.startElement(item);
+    if (item->isAutomaticCourtesy()) {
+        xml.tag("automaticCourtesy", true);
+    }
+    writeProperty(item, xml, Pid::CUSTOM_COURTESY_BRACKET);
     writeProperty(item, xml, Pid::ACCIDENTAL_BRACKET);
     writeProperty(item, xml, Pid::ACCIDENTAL_ROLE);
     writeProperty(item, xml, Pid::SMALL);
@@ -2331,7 +2335,9 @@ void TWrite::write(const Note* item, XmlWriter& xml, WriteContext& ctx)
     writeItemProperties(item, xml, ctx);
 
     const Accidental* accidental = item->accidental();
-    if (accidental && !(accidental->role() == AccidentalRole::AUTO && accidental->isAutomaticCourtesy())) {
+    if (accidental && (accidental->role() != AccidentalRole::AUTO || !accidental->isAutomaticCourtesy()
+                       || accidental->isUserModified() || accidental->isSmall() || accidental->stackingOrderOffset()
+                       || accidental->hasCustomCourtesyBracket())) {
         write(accidental, xml, ctx);
     }
     writeItems(item->el(), xml, ctx);
@@ -3432,6 +3438,7 @@ void TWrite::writeSegments(XmlWriter& xml, WriteContext& ctx, track_idx_t strack
     Fraction startTick = ctx.curTick();
     Fraction endTick   = eseg ? eseg->tick() : score->lastMeasure()->endTick();
     bool clip          = ctx.clipboardmode();
+    const bool chordOnly = clip && !score->selection().isSingle() && score->selection().chordAnchorNote();
 
     // in clipboard mode, ls might be in an mmrest
     // since we are traversing regular measures,
@@ -3515,7 +3522,7 @@ void TWrite::writeSegments(XmlWriter& xml, WriteContext& ctx, track_idx_t strack
                 }
             }
             for (EngravingItem* e1 : segment->annotations()) {
-                if (e1->generated()) {
+                if (chordOnly || e1->generated()) {
                     continue;
                 }
                 bool writeSystem = writeSystemElements;

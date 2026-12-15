@@ -106,8 +106,7 @@ class Note;
 
 enum class SpellingScope { NONE, DISPLAYED, TRANSPOSED, BOTH };
 void optimizeMidiSpelling(Note* entered, bool addToChord);
-std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin,
-                                                          bool both);
+std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin);
 
 extern int clampEnharmonic(int tpc, bool useDoubleSharpsFlats = true);
 extern int clampPitch(int pitch, bool octaved = false);

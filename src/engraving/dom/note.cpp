@@ -2266,8 +2266,11 @@ void Note::updateAccidental(AccidentalState* as)
         }
 
         if (acci != AccidentalType::NONE && !m_hidden) {
-            const AccidentalBracket courtesyBracket = showCourtesy && style().styleB(Sid::parenthesizeCourtesyAccidentals)
-                                                      ? AccidentalBracket::PARENTHESIS : AccidentalBracket::NONE;
+            AccidentalBracket courtesyBracket = showCourtesy && style().styleB(Sid::parenthesizeCourtesyAccidentals)
+                                                ? AccidentalBracket::PARENTHESIS : AccidentalBracket::NONE;
+            if (showCourtesy && m_accidental && m_accidental->hasCustomCourtesyBracket()) {
+                courtesyBracket = m_accidental->bracket();
+            }
             if (m_accidental == nullptr) {
                 Accidental* a = Factory::createAccidental(this);
                 a->setParent(this);

@@ -1096,7 +1096,15 @@ muse::ByteArray Selection::mimeData() const
             SelectionFilter filter;
             filter.setFiltered(VoicesSelectionFilterTypes::ALL, false);
             filter.setFiltered(static_cast<VoicesSelectionFilterTypes>(1u << chord->voice()), true);
+            // Keep children removed with the chord, without copying unrelated
+            // segment annotations (dynamics, chord symbols, staff text).
             filter.setFiltered(ElementsSelectionFilterTypes::ALL, false);
+            for (auto type : { ElementsSelectionFilterTypes::FINGERING, ElementsSelectionFilterTypes::ARTICULATION,
+                               ElementsSelectionFilterTypes::ORNAMENT, ElementsSelectionFilterTypes::LYRICS,
+                               ElementsSelectionFilterTypes::ARPEGGIO, ElementsSelectionFilterTypes::TREMOLO,
+                               ElementsSelectionFilterTypes::GRACE_NOTE }) {
+                filter.setFiltered(type, true);
+            }
 
             Segment* segment = chord->segment();
             const staff_idx_t staff = chord->staffIdx();

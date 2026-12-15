@@ -33,11 +33,14 @@
 #include "engraving/dom/chord.h"
 #include "engraving/dom/chordrest.h"
 #include "engraving/dom/factory.h"
+#include "engraving/dom/fingering.h"
+#include "engraving/dom/instrument.h"
 #include "engraving/dom/key.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/part.h"
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/tie.h"
@@ -488,10 +491,12 @@ TEST_F(Engraving_NoteTests, midiSpellingUsesEachPitchMode)
         Note* melody = score->addMidiPitch(61, false, false, true);
         ASSERT_TRUE(melody);
         EXPECT_EQ(melody->pitch(), 61);
-        EXPECT_EQ(melody->tpc1(), Tpc::TPC_C_S);
+        // The following E-sharp cannot influence a live first attack.
+        EXPECT_EQ(melody->tpc1(), Tpc::TPC_D_B);
         EXPECT_EQ(melody->tpc2(), Tpc::TPC_E_B);
 
-        auto* inputSegment = score->tick2segment(Fraction(1, 1), false, SegmentType::ChordRest);
+        // Replace the first attack so that the chord has no melodic history.
+        auto* inputSegment = score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest);
         ASSERT_TRUE(inputSegment);
         input.setSegment(inputSegment);
         Note* root = score->addMidiPitch(64, false, false, true);
@@ -515,6 +520,26 @@ TEST_F(Engraving_NoteTests, midiSpellingUsesEachPitchMode)
         EXPECT_EQ(root->tpc2(), Tpc::TPC_G_B);
         EXPECT_EQ(third->tpc2(), Tpc::TPC_B_B);
         EXPECT_EQ(fifth->tpc2(), Tpc::TPC_D_B);
+
+        score->selectChordNotes(fifth);
+        for (int step = 0; step < 2; ++step) {
+            score->startCmd(TranslatableString::untranslatable("Cycle both spellings"));
+            score->cycleEnharmonicSpelling(true, false);
+            score->endCmd();
+            for (Note* n : { root, third, fifth }) {
+                EXPECT_LE(std::abs(int(tpc2alter(n->tpc1()))), 2);
+                EXPECT_LE(std::abs(int(tpc2alter(n->tpc2()))), 2);
+            }
+            if (!step) {
+                EXPECT_NE(root->tpc(), concertPitch ? TPC_E : TPC_G_B);
+            }
+        }
+        EXPECT_EQ(root->tpc1(), TPC_E);
+        EXPECT_EQ(third->tpc1(), TPC_G_S);
+        EXPECT_EQ(fifth->tpc1(), TPC_B);
+        EXPECT_EQ(root->tpc2(), TPC_G_B);
+        EXPECT_EQ(third->tpc2(), TPC_B_B);
+        EXPECT_EQ(fifth->tpc2(), TPC_D_B);
     }
 }
 
@@ -608,8 +633,25 @@ TEST_F(Engraving_NoteTests, courtesyAccidentalStyleAndNoteOverride)
     ASSERT_TRUE(nextNote->accidental());
     EXPECT_TRUE(nextNote->accidental()->isAutomaticCourtesy());
 
+    score->startCmd(TranslatableString::untranslatable("Customize courtesy"));
+    nextNote->accidental()->undoChangeProperty(Pid::SMALL, true);
+    nextNote->accidental()->undoChangeProperty(Pid::ACCIDENTAL_BRACKET, int(AccidentalBracket::BRACKET));
+    score->endCmd();
+    ASSERT_TRUE(ScoreRW::saveScore(score.get(), savedScorePath));
+    score.reset(ScoreRW::readScore(savedScorePath, true));
+    ASSERT_TRUE(score);
+    secondMeasure = score->firstMeasure()->nextMeasure();
+    ASSERT_TRUE(secondMeasure);
+    restoredChord = secondMeasure->findChord(Fraction(3, 2), 0);
+    ASSERT_TRUE(restoredChord);
+    nextNote = restoredChord->downNote();
+    ASSERT_TRUE(nextNote->accidental());
+    EXPECT_TRUE(nextNote->accidental()->isAutomaticCourtesy());
+    EXPECT_TRUE(nextNote->accidental()->isSmall());
+    EXPECT_EQ(nextNote->accidental()->bracket(), AccidentalBracket::BRACKET);
     Chord* earlierChord = secondMeasure->findChord(Fraction(1, 1), 0);
     ASSERT_TRUE(earlierChord);
+
     score->startCmd(TranslatableString::untranslatable("Make natural necessary"));
     nextNote->undoChangeProperty(Pid::HIDE_COURTESY_ACCIDENTAL, true);
     score->undoChangePitch(earlierChord->downNote(), 66, Tpc::TPC_F_S, Tpc::TPC_G_S);
@@ -872,6 +914,15 @@ TEST_F(Engraving_NoteTests, midiChordSelectionSupportsRespellingAndDeletion)
     score->addMidiPitch(61, false, false);
     score->addMidiPitch(70, true, false);
     Note* lastNote = score->addMidiPitch(66, true, false);
+    ASSERT_TRUE(lastNote);
+    Articulation* accent = Factory::createArticulation(lastNote->chord());
+    accent->setSymId(SymId::articAccentAbove);
+    accent->setTrack(lastNote->track());
+    score->undoAddElement(accent);
+    Fingering* fingering = Factory::createFingering(lastNote);
+    fingering->setXmlText("2");
+    fingering->setTrack(lastNote->track());
+    score->undoAddElement(fingering);
     score->spellWithSharpsOrFlats(Prefer::SHARPS);
     score->endCmd();
 
@@ -924,9 +975,50 @@ TEST_F(Engraving_NoteTests, midiChordSelectionSupportsRespellingAndDeletion)
     ASSERT_TRUE(pastedChord && pastedChord->isChord());
     const std::vector<Note*>& pastedNotes = toChord(pastedChord)->notes();
     ASSERT_EQ(pastedNotes.size(), 3);
+    EXPECT_EQ(toChord(pastedChord)->articulations().size(), 1u);
+    const auto& children = pastedNotes[1]->el();
+    EXPECT_TRUE(std::any_of(children.begin(), children.end(), [](const EngravingItem* e) { return e->isFingering(); }));
     EXPECT_EQ(pastedNotes[0]->pitch(), 61);
     EXPECT_EQ(pastedNotes[1]->pitch(), 66);
     EXPECT_EQ(pastedNotes[2]->pitch(), 70);
+}
+
+TEST_F(Engraving_NoteTests, cycleRangeWithPartialTie)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+    ASSERT_TRUE(score);
+    InputState& input = score->inputState();
+    input.setTrack(0);
+    input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+    input.setDuration(DurationType::V_QUARTER);
+    input.setNoteEntryMode(true);
+    score->startCmd(TranslatableString::untranslatable("Prepare partial tie"));
+    Note* a = score->addMidiPitch(61, false, false);
+    Note* b = score->addMidiPitch(66, true, false);
+    Note* c = score->addMidiPitch(61, false, false);
+    Note* d = score->addMidiPitch(68, true, false);
+    ASSERT_TRUE(a && b && c && d);
+    Tie* tie = Factory::createTie(a);
+    tie->setStartNote(a);
+    tie->setEndNote(c);
+    tie->setTrack(a->track());
+    tie->setTick(a->tick());
+    tie->setTick2(c->tick());
+    score->undoAddElement(tie);
+    input.setNoteEntryMode(false);
+    score->cmdSelectAll();
+    score->spellWithSharpsOrFlats(Prefer::SHARPS);
+    score->endCmd();
+
+    for (bool flat : { true, false }) {
+        score->startCmd(TranslatableString::untranslatable("Cycle partial tie"));
+        score->cycleEnharmonicSpelling(true, true);
+        score->endCmd();
+        EXPECT_EQ(a->tpc(), flat ? TPC_D_B : TPC_C_S);
+        EXPECT_EQ(c->tpc(), a->tpc());
+        EXPECT_EQ(b->tpc(), flat ? TPC_G_B : TPC_F_S);
+        EXPECT_EQ(d->tpc(), flat ? TPC_A_B : TPC_G_S);
+    }
 }
 
 TEST_F(Engraving_NoteTests, stepTimeTieIntoFirstTripletRest)
@@ -1055,6 +1147,16 @@ TEST_F(Engraving_NoteTests, stepTimeTieIntoMeasureRestRequiresAdjacentChord)
 
     ChordRest* secondRest = score->findCR(Fraction(1, 1), 0);
     ASSERT_TRUE(secondRest && secondRest->isRest());
+    Part* part = source->part();
+    auto transposing = std::make_unique<Instrument>(*part->instrument(source->tick()));
+    transposing->setTranspose(Interval(-1, -2));
+    part->setInstrument(transposing.get(), secondRest->tick());
+    score->select(secondRest);
+    score->cmdAddTie();
+    EXPECT_EQ(input.cr(), secondRest);
+    EXPECT_FALSE(source->tieFor());
+    part->removeInstrument(secondRest->tick());
+
     score->select(secondRest);
     input.setDuration(DurationType::V_QUARTER);
     score->cmdAddTie();

@@ -82,6 +82,18 @@ TEST(Engraving_SpellingOptimizer, modernReadabilityIsSoftAndDoublesAreForbidden)
     }
 }
 
+TEST(Engraving_SpellingOptimizer, octaveInheritsManualNaturalInSharpKeys)
+{
+    for (Key key : { Key::F_S, Key::C_S }) {
+        const Event octave { key, { { 65, TPC_F, true }, { 77, TPC_E_S } } };
+        for (const Settings& settings : { classical, modern }) {
+            EXPECT_EQ(optimize({ octave }, settings).front(), (Spelling { TPC_F, TPC_F }));
+        }
+    }
+    const Event doubled { Key::C, { { 62, TPC_C_SS, true }, { 74, TPC_D } } };
+    EXPECT_EQ(optimize({ doubled }, modern).front(), (Spelling { TPC_C_SS, TPC_D }));
+}
+
 TEST(Engraving_SpellingOptimizer, partialChordUsesUnselectedNotesAsAnchors)
 {
     const Event partial { Key::C, { { 61, TPC_C_S, true }, { 65, TPC_F }, { 68, TPC_G_S, true } } };

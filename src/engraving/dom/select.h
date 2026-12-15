@@ -129,6 +129,9 @@ public:
     struct EnharmonicCycle {
         int origin = -100;
         int last = -100;
+        int otherOrigin = Tpc::TPC_INVALID;
+        int otherLast = Tpc::TPC_INVALID;
+        bool concert = false;
         bool both = false;
     };
     EnharmonicCycle& enharmonicCycle(const Note* note) { return m_enharmonicCycles[note]; }

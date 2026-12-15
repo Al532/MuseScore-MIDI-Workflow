@@ -478,6 +478,7 @@ PropertyValue Accidental::getProperty(Pid propertyId) const
     switch (propertyId) {
     case Pid::ACCIDENTAL_TYPE:    return int(m_accidentalType);
     case Pid::SMALL:              return m_isSmall;
+    case Pid::CUSTOM_COURTESY_BRACKET: return m_customCourtesyBracket;
     case Pid::ACCIDENTAL_BRACKET: return int(bracket());
     case Pid::ACCIDENTAL_ROLE:    return role();
     case Pid::ACCIDENTAL_STACKING_ORDER_OFFSET: return stackingOrderOffset();
@@ -495,6 +496,7 @@ PropertyValue Accidental::propertyDefault(Pid propertyId) const
     switch (propertyId) {
     case Pid::ACCIDENTAL_TYPE:    return int(AccidentalType::NONE);
     case Pid::SMALL:              return false;
+    case Pid::CUSTOM_COURTESY_BRACKET: return false;
     case Pid::ACCIDENTAL_BRACKET: return int(AccidentalBracket::NONE);
     case Pid::ACCIDENTAL_ROLE:    return AccidentalRole::AUTO;
     case Pid::ACCIDENTAL_STACKING_ORDER_OFFSET: return 0;
@@ -507,6 +509,14 @@ PropertyValue Accidental::propertyDefault(Pid propertyId) const
 //   setProperty
 //---------------------------------------------------------
 
+void Accidental::undoChangeProperty(Pid id, const PropertyValue& value, PropertyFlags flags)
+{
+    if (id == Pid::ACCIDENTAL_BRACKET && isAutomaticCourtesy() && getProperty(id) != value) {
+        EngravingItem::undoChangeProperty(Pid::CUSTOM_COURTESY_BRACKET, true, PropertyFlags::NOSTYLE);
+    }
+    EngravingItem::undoChangeProperty(id, value, flags);
+}
+
 bool Accidental::setProperty(Pid propertyId, const PropertyValue& v)
 {
     switch (propertyId) {
@@ -515,6 +525,9 @@ bool Accidental::setProperty(Pid propertyId, const PropertyValue& v)
         break;
     case Pid::SMALL:
         m_isSmall = v.toBool();
+        break;
+    case Pid::CUSTOM_COURTESY_BRACKET:
+        m_customCourtesyBracket = v.toBool();
         break;
     case Pid::ACCIDENTAL_BRACKET:
         m_bracket = AccidentalBracket(v.toInt());

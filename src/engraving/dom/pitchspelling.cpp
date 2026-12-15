@@ -500,8 +500,7 @@ static spelling::Context spellingContext(const Chord* chord, bool concertPitch)
     return context;
 }
 
-std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin,
-                                                          bool both)
+std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Note*>& notes, const std::vector<int>& origin)
 {
     const Chord* chord = notes.front()->chord();
     const bool concert = chord->concertPitch();
@@ -511,19 +510,9 @@ std::vector<std::vector<int> > chordEnharmonicAlternatives(const std::vector<Not
         event.notes.push_back({ spellingPitch(notes[i], concert), origin[i] });
     }
     const auto context = settings.intervalWeight ? spellingContext(chord, concert) : spelling::Context {};
-    std::vector<spelling::Spelling> result;
-    for (auto& candidate : spelling::alternatives(event, settings, context)) {
-        bool valid = true;
-        for (size_t i = 0; both && i < notes.size(); ++i) {
-            const int other = concert ? notes[i]->tpc2() : notes[i]->tpc1();
-            valid &= tpcIsValid(other + candidate[i] - notes[i]->tpc());
-        }
-        if (valid) {
-            result.push_back(std::move(candidate));
-            if (result.size() == 3) {
-                break;
-            }
-        }
+    auto result = spelling::alternatives(event, settings, context);
+    if (result.size() > 3) {
+        result.resize(3);
     }
     return result;
 }
@@ -615,7 +604,7 @@ void optimizeMidiSpelling(Note* entered, bool addToChord)
     const auto& notes = chord->notes();
     SpellingAttack attack { chord, notes, std::vector<bool>(notes.size(), false) };
     // A doubled octave should inherit any correction of the first pitch.
-    // The span term keeps the new note aligned with that fixed spelling.
+    // The optimizer enforces the fixed spelling when the preset admits it.
     if (notes.size() > 1 && std::all_of(notes.begin(), notes.end(), [entered](const Note* n) {
         return n->pitch() % 12 == entered->pitch() % 12;
     })) {
