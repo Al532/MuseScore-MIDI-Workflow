@@ -64,8 +64,13 @@ jobs:
             echo "::error::Existing tag $TAG points to a different commit"
             exit 1
           fi
+          # For a retry, use the existing tag without requesting a new tag on an older commit.
+          target=(--verify-tag)
+          if [[ -z "$existing" ]]; then
+            target=(--target "$SHA")
+          fi
           if ! gh release view "$TAG" --json url; then
-            gh release create "$TAG" "$NAME.zip" --target "$SHA" --prerelease \
+            gh release create "$TAG" "$NAME.zip" "${target[@]}" --prerelease \
               --title "$NAME" --notes 'Extract the entire Windows x64 ZIP and run MuseScore MIDI Workflow.exe. Settings are stored separately from MuseScore Studio.'
           fi
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$SHA"
