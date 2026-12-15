@@ -1,0 +1,103 @@
+name: 'MIDI Workflow: Windows x64 ZIP'
+
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Publish this build as a public GitHub pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      name: ${{ steps.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure build
+        id: version
+        shell: bash
+        run: |
+          bash buildscripts/ci/tools/make_build_mode_env.sh -e workflow_dispatch -m devel
+          bash buildscripts/ci/tools/make_build_number.sh
+          number=$(cat build.artifacts/env/build_number.env)
+          echo "BUILD_NUMBER=$number" >> "$GITHUB_ENV"
+          echo "name=MuseScore-MIDI-Workflow-Windows-x64-$number-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: .ccache
+          key: midi-win64-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: midi-win64-
+      - name: Set up ccache
+        run: |
+          choco install -y ccache
+          bash ./buildscripts/ci/tools/setup_ccache_config.sh
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.10.2
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qt5compat qtnetworkauth qtshadertools qtwebsockets
+          cache: true
+      - name: Install dependencies
+        run: buildscripts\ci\windows\setup.bat
+      - name: Generate translations
+        shell: bash
+        env:
+          POSTPROCESS_ARGS: --warn-only --generate-placeholder-translations
+          POSTPROCESS_LAUNCHER: python3 -X utf8
+        run: bash ./tools/translations/run_lupdate.sh
+      - name: Build Release with the fork profile
+        shell: cmd
+        env:
+          MIDI_WORKFLOW_WINDOWS: 'ON'
+          MUSESCORE_MODULE_UPDATE: 'OFF'
+        run: buildscripts\ci\windows\build.bat -n %BUILD_NUMBER%
+      - name: Verify Windows package
+        shell: pwsh
+        run: |
+          foreach ($file in 'MuseScore MIDI Workflow.exe', 'bin/MuseScore4.exe', 'bin/Qt6Core.dll') {
+            if (!(Test-Path -LiteralPath "build.install/$file" -PathType Leaf)) {
+              throw "Missing $file"
+            }
+          }
+          if (!(Select-String -Quiet -Path build.release/CMakeCache.txt -Pattern '^CMAKE_BUILD_TYPE:[^=]+=Release$')) {
+            throw 'Expected a Release build'
+          }
+      - uses: actions/upload-artifact@v6
+        id: upload
+        with:
+          name: ${{ steps.version.outputs.name }}
+          path: build.install/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: inputs.prerelease && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish the original Actions ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+          NAME: ${{ needs.build.outputs.name }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$NAME.zip"
+          unzip -tq "$NAME.zip"
+          unzip -Z1 "$NAME.zip" > files.txt
+          grep -Fx 'MuseScore MIDI Workflow.exe' files.txt
+          grep -Fx 'bin/MuseScore4.exe' files.txt
+          gh release create "midi-win-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" "$NAME.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "$NAME" --notes 'Extract the entire Windows x64 ZIP and run MuseScore MIDI Workflow.exe. Settings are stored separately from MuseScore Studio.'

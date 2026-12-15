@@ -244,6 +244,15 @@ qt_add_executable(MuseScoreStudio
 
 set_target_properties(MuseScoreStudio PROPERTIES OUTPUT_NAME ${EXECUTABLE_NAME})
 
+if (WIN32 AND "$ENV{MIDI_WORKFLOW_WINDOWS}" STREQUAL "ON")
+    target_compile_definitions(MuseScoreStudio PRIVATE MIDI_WORKFLOW_WINDOWS)
+    add_executable(MidiWorkflowLauncher WIN32 "${CMAKE_SOURCE_DIR}/buildscripts/midi/launcher.cpp")
+    target_compile_features(MidiWorkflowLauncher PRIVATE cxx_std_17)
+    target_link_libraries(MidiWorkflowLauncher PRIVATE shell32 user32)
+    set_target_properties(MidiWorkflowLauncher PROPERTIES OUTPUT_NAME "MuseScore MIDI Workflow")
+    install(TARGETS MidiWorkflowLauncher RUNTIME DESTINATION ".")
+endif()
+
 if (MUSE_ENABLE_UNIT_TESTS_CODE_COVERAGE)
     set(COVERAGE_FLAGS -fprofile-arcs -ftest-coverage --coverage)
     set(COVERAGE_LINK_FLAGS -lgcov --coverage)

@@ -67,7 +67,9 @@ SET MUSESCORE_BUILD_VST_MODULE="ON"
 SET MUSESCORE_BUILD_WEBSOCKET="ON"
 SET MUSESCORE_RUN_WINDEPLOYQT="ON"
 
-CALL ninja_build.bat -t installrelwithdebinfo || exit \b 1
+SET BUILD_TARGET=installrelwithdebinfo
+IF /I "%MIDI_WORKFLOW_WINDOWS%" == "ON" SET BUILD_TARGET=install
+CALL ninja_build.bat -t %BUILD_TARGET% || EXIT /b 1
 
 bash ./buildscripts/ci/tools/make_release_channel_env.sh -c %MUSE_APP_BUILD_MODE%
 bash ./buildscripts/ci/tools/make_version_env.sh %BUILD_NUMBER%
