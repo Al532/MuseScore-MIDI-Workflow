@@ -8,11 +8,12 @@
 
 [![MIDI input comparison — MuseScore Studio on the left and MuseScore MIDI Workflow on the right](docs/midi-comparison.webp)](https://raw.githubusercontent.com/Al532/MuseScore-MIDI-Workflow/main/docs/MuseScore-MIDI-Workflow.mp4)
 
-[![Windows x64 pre-releases](https://img.shields.io/badge/Windows_x64-pre--releases-0969DA?style=for-the-badge)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases?q=MuseScore-MIDI-Workflow-Windows-x64)
+[![Windows 64-bit pre-releases](https://img.shields.io/badge/Windows_64--bit-Pre--releases-0969DA?style=for-the-badge)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases?q=MuseScore-MIDI-Workflow-Windows-x64)
 
-Under **Assets**, download the ZIP named `MuseScore-MIDI-Workflow-Windows-x64-…zip`. Extract the entire archive and run **MuseScore MIDI Workflow.exe**.
+<!-- Replace this temporary link after verifying the permanent ZIP. -->
+**Direct download coming soon.** For now, download the Windows x64 ZIP under **Assets**. Extract the entire archive and run **MuseScore MIDI Workflow.exe**. No installation required.
 
-[Previous Windows release (4.7.8 MIDI 20261215.2)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases/download/v4.7.8-midi.20261215.2/MuseScore-MIDI-Workflow-4.7.8-20261215-r2-Windows-x64.zip)
+MIDI Workflow keeps its settings separate from MuseScore Studio. [Optional profile import](buildscripts/midi/README.md#import-preferences-on-windows) is available in builds that include the new import dialog.
 
 ## Highlights
 
@@ -33,13 +34,13 @@ Under **Assets**, download the ZIP named `MuseScore-MIDI-Workflow-Windows-x64-�
 
 ## Benchmarking
 
-I test the spelling algorithms on piano scores by simulating step-time MIDI entry and counting how many presses of **J** it takes to match the original spellings. I also compare the results before and after running **Optimize enharmonic spelling**.
+Across 210 piano scores, the tested version of MIDI Workflow needed **55.7% fewer simulated J presses** than MuseScore Studio 4.7.8 to match the original spellings during step-time MIDI entry.
 
-[Explore the benchmarks, methodology and results.](https://github.com/Al532/MuseScore-Spelling-Benchmark)
+[Read the two-minute summary](docs/benchmark.md) · [Explore the benchmark and data](https://github.com/Al532/MuseScore-Spelling-Benchmark)
 
 ## Disclaimer
 
-I’m a vibe coder. I use AI to develop this fork, and the code changes don’t undergo manual review. I use this version of MuseScore every day and personally test each change extensively.
+I use this independent, experimental fork daily and test each change personally. Development is AI-assisted, and the code changes do not undergo manual review. Please keep backups of your scores.
 
 Maintaining my own fork lets me try out ideas and refine my workflow without waiting for upstream approval or the next official MuseScore release.
 
