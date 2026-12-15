@@ -11,7 +11,7 @@ Across **210 piano scores**, the tested version of MIDI Workflow needed **55.7% 
 | Notes spelled differently from the score | 29,897 | 17,727 |
 | J presses to match the score | 36,991 | 16,370 |
 
-The fork matched the score more often on the first try. It also took fewer presses to fix the remaining differences. One press can respell several notes in a chord, while a single note can take several presses.
+The fork needed only **16,370 J presses** for **17,727 spelling differences** because a single press of J can respell an entire chord, correcting several notes at once.
 
 The fork needed fewer presses in **165 scores**, the same number in **2**, and more in **43**. Even two Bach fugues went in opposite directions. In BWV 883, the count fell from 60 to 17. In BWV 854, it rose from 2 to 12.
 
