@@ -23,6 +23,8 @@
 
 #include <cmath>
 #include <QFileInfo>
+#include <QCoreApplication>
+#include <QSettings>
 
 #include "log.h"
 #include "translation.h"
@@ -304,6 +306,21 @@ void MasterNotation::applyOptions(mu::engraving::MasterScore* score, const Score
             for (auto st : pageStyles()) {
                 score->style().set(st, DefaultStyle::defaultStyle().value(st));
             }
+        }
+    }
+
+    // Only new scores (including templates). Loading an existing score keeps its saved style.
+    if (QCoreApplication::applicationName() == "MuseScore4MIDIWorkflow") {
+        QSettings prefs;
+        prefs.setFallbacksEnabled(false);
+        prefs.beginGroup("midiWorkflow");
+        if (prefs.value("scoreDefaultsConfigured").toBool()) {
+            const bool modern = prefs.value("modern").toBool();
+            score->style().set(Sid::spellingForbidDoubles, modern);
+            score->style().set(Sid::spellingAvoidRare, modern);
+            score->style().set(Sid::courtesyAccidentalsEnabled, prefs.value("courtesy", true).toBool());
+            score->style().set(Sid::courtesyAccidentalMeasures, qBound(1, prefs.value("lookback", 1).toInt(), 16));
+            score->style().set(Sid::parenthesizeCourtesyAccidentals, prefs.value("parentheses").toBool());
         }
     }
 

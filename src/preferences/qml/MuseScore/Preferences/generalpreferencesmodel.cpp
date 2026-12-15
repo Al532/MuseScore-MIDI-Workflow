@@ -263,6 +263,19 @@ void GeneralPreferencesModel::setRequestProfileImport(bool requested)
     emit requestProfileImportChanged();
 }
 
+static const Settings::Key REQUEST_SCORE_DEFAULTS("midiWorkflow", "midiWorkflow/requestScoreDefaults");
+
+bool GeneralPreferencesModel::requestScoreDefaults() const
+{
+    return settings()->value(REQUEST_SCORE_DEFAULTS).toBool();
+}
+
+void GeneralPreferencesModel::setRequestScoreDefaults(bool requested)
+{
+    settings()->setSharedValue(REQUEST_SCORE_DEFAULTS, Val(requested));
+    emit requestScoreDefaultsChanged();
+}
+
 bool GeneralPreferencesModel::showWelcomeDialog() const
 {
     return configuration()->welcomeDialogShowOnStartup();

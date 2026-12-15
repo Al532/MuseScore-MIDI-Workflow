@@ -4,7 +4,10 @@
 
 #include <QApplication>
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QDialog>
+#include <QGroupBox>
+#include <QSpinBox>
 #include <QDir>
 #include <QMessageBox>
 #include <QRadioButton>
@@ -164,5 +167,55 @@ int main(int argc, char** argv)
     firstRun.sync();
     check(firstRun.value("midiWorkflow/profileImportOffered").toBool());
     check(readFile(fresh + "/MuseScore/MuseScore4MIDIWorkflow/shortcuts.xml") == "dev keys");
-    qInfo("Profile import tests passed");
+    using mu::app::midiworkflow::offerScoreDefaults;
+    QTimer::singleShot(0, [] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        check(dialog && dialog->findChild<QSpinBox*>()->value() == 1);
+        check(dialog->findChildren<QRadioButton*>().first()->isChecked());
+        dialog->reject();
+    });
+    offerScoreDefaults();
+    check(!firstRun.contains("midiWorkflow/scoreDefaultsConfigured"));
+
+    firstRun.setValue("language", "fr_FR");
+    QTimer::singleShot(0, [] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        check(dialog != nullptr);
+        auto* modern = dialog->findChildren<QRadioButton*>().last();
+        check(modern->text() == "Moderne");
+        modern->click();
+        auto* measures = dialog->findChild<QSpinBox*>();
+        measures->setValue(3);
+        dialog->findChild<QCheckBox*>()->click();
+        auto* courtesy = qobject_cast<QGroupBox*>(measures->parent());
+        check(courtesy && courtesy->isChecked());
+        courtesy->setChecked(false);
+        check(!measures->isEnabled());
+        dialog->accept();
+    });
+    offerScoreDefaults();
+    firstRun.sync();
+    check(firstRun.value("midiWorkflow/scoreDefaultsConfigured").toBool());
+    check(firstRun.value("midiWorkflow/modern").toBool());
+    check(!firstRun.value("midiWorkflow/courtesy", true).toBool());
+    check(firstRun.value("midiWorkflow/lookback").toInt() == 3);
+    check(firstRun.value("midiWorkflow/parentheses").toBool());
+    offerScoreDefaults(); // No prompt after acceptance.
+
+    firstRun.setValue("midiWorkflow/requestScoreDefaults", true);
+    QTimer::singleShot(0, [] {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        check(dialog && dialog->findChildren<QRadioButton*>().last()->isChecked());
+        auto* measures = dialog->findChild<QSpinBox*>();
+        check(measures->value() == 3 && !measures->isEnabled());
+        dialog->findChildren<QRadioButton*>().first()->click();
+        qobject_cast<QGroupBox*>(measures->parent())->setChecked(true);
+        dialog->accept();
+    });
+    offerScoreDefaults();
+    firstRun.sync();
+    check(!firstRun.value("midiWorkflow/requestScoreDefaults").toBool());
+    check(!firstRun.value("midiWorkflow/modern").toBool() && firstRun.value("midiWorkflow/courtesy").toBool());
+    check(readFile(studio.fileName()) == original);
+    qInfo("Profile import and new score defaults tests passed");
 }

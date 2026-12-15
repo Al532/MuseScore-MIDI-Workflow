@@ -18,6 +18,17 @@ The devel channel keeps the fork off the stable distribution channel.
 The install target compiles Release. The official updater is disabled.
 Keep these packaging changes separate from upstream MIDI contributions.
 
+## Defaults for new scores
+
+After the optional import, choose Classical or Modern spelling and configure automatic
+courtesy accidentals. Save applies these defaults to new scores, including scores
+created from templates. Later leaves the settings unchanged and asks again next time.
+Existing scores keep their own style.
+
+To revisit the dialog, enable **Set defaults for new scores on next start** under
+**Preferences → General → MIDI Workflow**, apply and restart. For a single score,
+use **Format → Style → Accidentals**.
+
 ## Import preferences on Windows
 
 Close all MuseScore windows before launching the new build. When a compatible

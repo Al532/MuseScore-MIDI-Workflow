@@ -102,43 +102,33 @@ StyledFlickable {
             Layout.fillWidth: true
             title: qsTrc("notation/editstyle/accidentals", "Enharmonic spelling")
 
-            ColumnLayout {
-                spacing: 12
+            RowLayout {
+                spacing: 8
 
-                RowLayout {
-                    spacing: 8
-
-                    FlatButton {
-                        text: qsTrc("notation/editstyle/accidentals", "Classical")
-                        toolTipTitle: text
-                        toolTipDescription: qsTrc("notation/editstyle/accidentals",
-                                                  "Allow double accidentals and apply no extra penalty to E♯, B♯, F♭ or C♭.")
-                        onClicked: {
-                            accidentalsPageModel.spellingForbidDoubles.value = false
-                            accidentalsPageModel.spellingAvoidRare.value = false
-                        }
-                    }
-
-                    FlatButton {
-                        text: qsTrc("notation/editstyle/accidentals", "Modern")
-                        toolTipTitle: text
-                        toolTipDescription: qsTrc("notation/editstyle/accidentals",
-                                                  "For jazz, pop and rock. Forbid double accidentals and discourage E♯, B♯, F♭ and C♭.")
-                        onClicked: {
-                            accidentalsPageModel.spellingForbidDoubles.value = true
-                            accidentalsPageModel.spellingAvoidRare.value = true
-                        }
+                FlatButton {
+                    text: qsTrc("notation/editstyle/accidentals", "Classical")
+                    accentButton: !accidentalsPageModel.spellingForbidDoubles.value
+                                      && !accidentalsPageModel.spellingAvoidRare.value
+                    toolTipTitle: text
+                    toolTipDescription: qsTrc("notation/editstyle/accidentals",
+                                              "Allow double accidentals and apply no extra penalty to E♯, B♯, F♭ or C♭.")
+                    onClicked: {
+                        accidentalsPageModel.spellingForbidDoubles.value = false
+                        accidentalsPageModel.spellingAvoidRare.value = false
                     }
                 }
 
-                StyleToggle {
-                    styleItem: accidentalsPageModel.spellingForbidDoubles
-                    text: qsTrc("notation/editstyle/accidentals", "Forbid double sharps and double flats")
-                }
-
-                StyleToggle {
-                    styleItem: accidentalsPageModel.spellingAvoidRare
-                    text: qsTrc("notation/editstyle/accidentals", "Avoid E♯, B♯, F♭ and C♭")
+                FlatButton {
+                    text: qsTrc("notation/editstyle/accidentals", "Modern")
+                    accentButton: accidentalsPageModel.spellingForbidDoubles.value
+                                      && accidentalsPageModel.spellingAvoidRare.value
+                    toolTipTitle: text
+                    toolTipDescription: qsTrc("notation/editstyle/accidentals",
+                                              "Prevent new double accidentals and penalize E♯, B♯, F♭ and C♭.")
+                    onClicked: {
+                        accidentalsPageModel.spellingForbidDoubles.value = true
+                        accidentalsPageModel.spellingAvoidRare.value = true
+                    }
                 }
             }
         }

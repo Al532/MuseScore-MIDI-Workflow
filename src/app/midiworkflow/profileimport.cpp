@@ -2,9 +2,12 @@
 #include "profileimport.h"
 
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFormLayout>
+#include <QGroupBox>
 #include <QLabel>
 #include <QLocale>
 #include <QLockFile>
@@ -13,6 +16,7 @@
 #include <QRadioButton>
 #include <QSaveFile>
 #include <QSettings>
+#include <QSpinBox>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QVBoxLayout>
@@ -277,6 +281,95 @@ void offerProfileImport()
             message += (french ? "\nSauvegarde : " : "\nBackup: ") + QDir::toNativeSeparators(backup);
         }
         QMessageBox::warning(nullptr, "MuseScore MIDI Workflow", message);
+    }
+}
+
+void offerScoreDefaults()
+{
+    const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+    QLockFile lock(data.filePath("profile-import.lock"));
+    if (!data.mkpath(".") || !lock.tryLock()) {
+        return;
+    }
+
+    QSettings prefs(QSettings::IniFormat, QSettings::UserScope, "MuseScore", "MuseScore4MIDIWorkflow");
+    prefs.setFallbacksEnabled(false);
+    constexpr auto configured = "midiWorkflow/scoreDefaultsConfigured";
+    constexpr auto requested = "midiWorkflow/requestScoreDefaults";
+    if (prefs.value(configured).toBool() && !prefs.value(requested).toBool()) {
+        return;
+    }
+
+    const QString language = prefs.value("language").toString();
+    const bool fr = language.startsWith("fr") || ((language.isEmpty() || language == "system")
+                                                 && QLocale::system().language() == QLocale::French);
+    QDialog dialog;
+    dialog.setWindowTitle("MuseScore MIDI Workflow");
+    auto* layout = new QVBoxLayout(&dialog);
+    layout->setSpacing(14);
+    auto* heading = new QLabel(fr ? "Réglages des nouvelles partitions" : "Defaults for new scores");
+    QFont font = heading->font();
+    font.setBold(true);
+    heading->setFont(font);
+    layout->addWidget(heading);
+
+    auto* spelling = new QGroupBox(fr ? "Orthographe enharmonique" : "Enharmonic spelling");
+    auto* choices = new QVBoxLayout(spelling);
+    auto* classic = new QRadioButton(fr ? "Classique" : "Classical");
+    auto* modern = new QRadioButton(fr ? "Moderne" : "Modern");
+    const auto addChoice = [choices](QRadioButton* button, const QString& text) {
+        choices->addWidget(button);
+        auto* description = new QLabel(text);
+        description->setWordWrap(true);
+        description->setMinimumWidth(390);
+        description->setIndent(22);
+        button->setAccessibleDescription(text);
+        choices->addWidget(description);
+    };
+    addChoice(classic, fr ? "Autoriser les doubles altérations sans pénaliser mi♯, si♯, fa♭ et do♭."
+                          : "Allow double accidentals without penalizing E♯, B♯, F♭ or C♭.");
+    addChoice(modern, fr ? "Exclure les nouvelles doubles altérations et pénaliser mi♯, si♯, fa♭ et do♭."
+                         : "Prevent new double accidentals and penalize E♯, B♯, F♭ and C♭.");
+    (prefs.value("midiWorkflow/modern").toBool() ? modern : classic)->setChecked(true);
+    layout->addWidget(spelling);
+
+    auto* courtesy = new QGroupBox(fr ? "Altérations de précaution automatiques" : "Automatic courtesy accidentals");
+    courtesy->setCheckable(true);
+    auto* form = new QFormLayout(courtesy);
+    auto* measures = new QSpinBox();
+    measures->setRange(1, 16);
+    measures->setValue(prefs.value("midiWorkflow/lookback", 1).toInt());
+    form->addRow(fr ? "Mesures précédentes" : "Previous measures", measures);
+    auto* parentheses = new QCheckBox(fr ? "Entre parenthèses" : "Use parentheses");
+    parentheses->setChecked(prefs.value("midiWorkflow/parentheses", false).toBool());
+    form->addRow(parentheses);
+    courtesy->setChecked(prefs.value("midiWorkflow/courtesy", true).toBool());
+    layout->addWidget(courtesy);
+
+    auto* hint = new QLabel(fr ? "Pour modifier ces choix dans une partition, ouvrez Format → Style → Altérations."
+                               : "To change these settings in a score, open Format → Style → Accidentals.");
+    hint->setWordWrap(true);
+    layout->addWidget(hint);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText(fr ? "Enregistrer" : "Save");
+    buttons->button(QDialogButtonBox::Cancel)->setText(fr ? "Plus tard" : "Later");
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+
+    prefs.setValue("midiWorkflow/modern", modern->isChecked());
+    prefs.setValue("midiWorkflow/courtesy", courtesy->isChecked());
+    prefs.setValue("midiWorkflow/lookback", measures->value());
+    prefs.setValue("midiWorkflow/parentheses", parentheses->isChecked());
+    prefs.setValue(configured, true);
+    prefs.setValue(requested, false);
+    prefs.sync();
+    if (prefs.status() != QSettings::NoError) {
+        QMessageBox::warning(nullptr, "MuseScore MIDI Workflow",
+                             fr ? "Impossible d’enregistrer ces réglages." : "Could not save these settings.");
     }
 }
 } // namespace mu::app::midiworkflow

@@ -4,4 +4,5 @@
 namespace mu::app::midiworkflow {
 // Call before MuseScore loads its settings or opens any workspaces.
 void offerProfileImport();
+void offerScoreDefaults();
 }

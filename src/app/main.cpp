@@ -183,6 +183,7 @@ int main(int argc, char** argv)
 #ifdef MIDI_WORKFLOW_WINDOWS
     if (opt.runMode == IApplication::RunMode::GuiApp && !opt.app.revertToFactorySettings && !opt.startup.type) {
         midiworkflow::offerProfileImport();
+        midiworkflow::offerScoreDefaults();
     }
 #endif
 

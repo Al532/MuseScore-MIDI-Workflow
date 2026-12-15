@@ -130,6 +130,7 @@ PreferencesPage {
             navigation.order: root.navigationOrderStart + 4
 
             CheckBox {
+                id: importPrompt
                 width: parent.width
                 readonly property string language: preferencesModel.currentLanguageCode === "system"
                                                    ? Qt.locale().name : preferencesModel.currentLanguageCode
@@ -139,6 +140,17 @@ PreferencesPage {
                 navigation.name: text
                 navigation.panel: profileImport.navigation
                 onClicked: preferencesModel.requestProfileImport = !preferencesModel.requestProfileImport
+            }
+
+            CheckBox {
+                width: parent.width
+                text: importPrompt.language.startsWith("fr") ? "Configurer les nouvelles partitions au prochain démarrage"
+                                                            : "Set defaults for new scores on next start"
+                checked: profileImport.visible && preferencesModel.requestScoreDefaults
+                navigation.name: text
+                navigation.panel: profileImport.navigation
+                navigation.row: 1
+                onClicked: preferencesModel.requestScoreDefaults = !preferencesModel.requestScoreDefaults
             }
         }
 

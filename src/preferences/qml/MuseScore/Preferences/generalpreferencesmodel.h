@@ -60,6 +60,7 @@ class GeneralPreferencesModel : public QObject, public muse::Contextable, public
     Q_PROPERTY(QStringList scorePathFilter READ scorePathFilter CONSTANT)
 
     Q_PROPERTY(bool requestProfileImport READ requestProfileImport WRITE setRequestProfileImport NOTIFY requestProfileImportChanged)
+    Q_PROPERTY(bool requestScoreDefaults READ requestScoreDefaults WRITE setRequestScoreDefaults NOTIFY requestScoreDefaultsChanged)
     Q_PROPERTY(bool showWelcomeDialog READ showWelcomeDialog WRITE setShowWelcomeDialog NOTIFY showWelcomeDialogChanged)
 
     Q_PROPERTY(
@@ -94,7 +95,9 @@ public:
     QStringList scorePathFilter() const;
 
     bool requestProfileImport() const;
+    bool requestScoreDefaults() const;
     void setRequestProfileImport(bool requested);
+    void setRequestScoreDefaults(bool requested);
 
     bool showWelcomeDialog() const;
     void setShowWelcomeDialog(bool show);
@@ -127,6 +130,7 @@ signals:
     void startupScorePathChanged();
 
     void requestProfileImportChanged();
+    void requestScoreDefaultsChanged();
     void showWelcomeDialogChanged();
 
     void needCheckForNewAppVersionChanged(bool value);
