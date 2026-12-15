@@ -391,18 +391,29 @@ void NotationActionController::init()
             return;
         }
 
-        QMenu menu;
-        menu.addSection(muse::qtrc("notation", "Optimize each melody after exploding?"));
-        QAction* unchanged = menu.addAction(muse::qtrc("notation", "Explode without optimization"));
-        QAction* written = menu.addAction(muse::qtrc("notation", "Transposed pitch only"));
-        QAction* both = menu.addAction(muse::qtrc("notation", "Concert and transposed pitch"));
-        QAction* choice = menu.exec(QCursor::pos());
-        if (!choice || interaction != currentNotationInteraction()) {
+        constexpr int keepSpelling = int(IInteractive::Button::CustomButton) + 1;
+        constexpr int transposedOnly = keepSpelling + 1;
+        constexpr int both = transposedOnly + 1;
+        const auto choice = interactive()->questionSync(
+            muse::trc("notation", "Optimize enharmonic spelling for each melodic line?"),
+            muse::trc("notation", "After splitting the music into parts, MuseScore can respell notes (for example, F♯ as G♭) "
+                      "to make each melody easier to read. This does not change how the music sounds. "
+                      "Choose which pitch views to optimize, or keep the original spelling."),
+            {
+                IInteractive::ButtonData(keepSpelling, muse::trc("notation", "Keep original spelling")),
+                IInteractive::ButtonData(transposedOnly, muse::trc("notation", "Transposed pitch only")),
+                IInteractive::ButtonData(both, muse::trc("notation", "Concert and transposed pitch")),
+                interactive()->buttonData(IInteractive::Button::Cancel)
+            });
+
+        if (interaction != currentNotationInteraction() || !interaction->selection()->isRange()) {
             return;
         }
+
         using Scope = engraving::SpellingScope;
-        if (choice == unchanged || choice == written || choice == both) {
-            interaction->explodeSelectedStaff(choice == unchanged ? Scope::NONE : choice == written ? Scope::TRANSPOSED : Scope::BOTH);
+        if (choice.isButton(keepSpelling) || choice.isButton(transposedOnly) || choice.isButton(both)) {
+            interaction->explodeSelectedStaff(choice.isButton(keepSpelling) ? Scope::NONE
+                                              : choice.isButton(transposedOnly) ? Scope::TRANSPOSED : Scope::BOTH);
             seekSelectedElement();
         }
     });
