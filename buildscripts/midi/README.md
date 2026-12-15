@@ -4,8 +4,10 @@ In Actions, select **MIDI Workflow: Windows x64 ZIP** and run it on main.
 By default, each successful build on main publishes the same ZIP as a
 public GitHub pre-release. Uncheck publication for an artifact-only test.
 Other branches only produce artifacts. Existing releases are kept.
-The README badge finds Windows builds by the release title prefix
-`MuseScore-MIDI-Workflow-Windows-x64`. Keep that prefix when publishing.
+The permanent download uses the midi-windows pre-release and the fixed
+asset name MuseScore-MIDI-Workflow-Windows-x64.zip. Its notes link to the
+numbered release for the exact source. The channel tag stays at its initial
+commit. Republishing an older build leaves the newer download in place.
 
 Extract the whole ZIP to a new folder. Start **MuseScore MIDI Workflow.exe**.
 The app uses the Windows user profile under the name MuseScore4MIDIWorkflow.

@@ -21,7 +21,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    concurrency: midi-publish-${{ inputs.artifact_id }}
+    concurrency: midi-windows-publication
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -83,3 +83,47 @@ jobs:
             --output public.zip "$url"
           cmp "$NAME.zip" public.zip
           echo "[Download verified Windows ZIP]($url)" >> "$GITHUB_STEP_SUMMARY"
+
+
+      - name: Refresh the permanent Windows download
+        shell: bash
+        run: |
+          channel=midi-windows
+          file=MuseScore-MIDI-Workflow-Windows-x64.zip
+          link="https://github.com/$GH_REPO/releases/download/$channel/$file"
+          notes="Windows x64 pre-release. [Version, source and archive](https://github.com/$GH_REPO/releases/tag/$TAG). Extract the entire ZIP and run MuseScore MIDI Workflow.exe."
+          title="Windows x64 download ($TAG)"
+          if gh api "repos/$GH_REPO/releases/tags/$channel" > channel.json; then
+            jq -e '.prerelease and (.draft | not)' channel.json
+            current=$(jq -er '.name | capture("^Windows x64 download [(](?<tag>midi-win-[0-9]+-[0-9]+)[)]$").tag' channel.json)
+            if [[ "$(printf '%s\n' "$current" "$TAG" | sort -V | tail -1)" != "$TAG" ]]; then
+              echo "Keeping newer download $current"
+              exit 0
+            fi
+            # Upload first so a failed transfer leaves the previous download available.
+            gh release upload "$channel" "$NAME.zip" --clobber
+            api="repos/$GH_REPO/releases/assets"
+            old=$(jq -r --arg file "$file" '.assets[] | select(.name == $file) | .id' channel.json)
+            new=$(gh api "repos/$GH_REPO/releases/tags/$channel" |
+              jq -er --arg file "$NAME.zip" '.assets[] | select(.name == $file and .state == "uploaded") | .id')
+            if [[ -n "$old" ]]; then
+              gh api -X PATCH "$api/$old" -f name="previous-$old.zip" --silent
+            fi
+            if ! gh api -X PATCH "$api/$new" -f name="$file" --silent; then
+              if [[ -n "$old" ]]; then
+                gh api -X PATCH "$api/$old" -f name="$file" --silent
+              fi
+              exit 1
+            fi
+            gh release edit "$channel" --title "$title" --notes "$notes"
+            if [[ -n "$old" ]]; then
+              gh api -X DELETE "$api/$old" --silent
+            fi
+          else
+            cp public.zip "$file"
+            gh release create "$channel" "$file" --target "$SHA" --prerelease --title "$title" --notes "$notes"
+          fi
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+            --output channel.zip "$link"
+          cmp public.zip channel.zip
+          echo "[Permanent Windows download]($link)" >> "$GITHUB_STEP_SUMMARY"
