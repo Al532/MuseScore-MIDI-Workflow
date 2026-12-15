@@ -33,9 +33,11 @@ struct Settings {
     // Internal weights shared by live input, Optimize and chord alternatives.
     int homonymPenalty = 4;
     double keyInfluence = 0.5;
-    int keyWeight = 4;
-    int intervalWeight = 1;
+    double keyWeight = 4;
+    double intervalWeight = 1;
     int rarePenalty = 5;
+    double voteWeight = 1;
+    double latestShare = 0;
 };
 
 struct Pitch {

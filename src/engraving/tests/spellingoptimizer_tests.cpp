@@ -189,15 +189,28 @@ TEST(Engraving_SpellingOptimizer, denseChordsPreservePitchClassesAndAreStable)
     }
 }
 
-TEST(Engraving_SpellingOptimizer, liveRunKeepsCorrectedNeighbours)
+TEST(Engraving_SpellingOptimizer, liveInputUsesSpelledHistory)
 {
-    const Event c { Key::C, { { 60, TPC_C } } };
-    const Event e { Key::C, { { 64, TPC_E } } };
-    const Event current { Key::C, { { 63, TPC_E_B } } };
-    const Context history { { e, c }, {} };
-    EXPECT_EQ(optimize({ current }, classical, history).front(), Spelling { TPC_E_B });
-    EXPECT_EQ(history.previous.front().notes.front().tpc, TPC_E);
-    EXPECT_EQ(history.previous.back().notes.front().tpc, TPC_C);
+    // Same MIDI pitches in both histories, but different written intervals.
+    const Event fs { Key::C, { { 66, TPC_F_S } } };
+    const Event gb { Key::C, { { 66, TPC_G_B } } };
+    for (int initial : { TPC_C_S, TPC_D_B }) {
+        const Event current { Key::C, { { 61, initial } } };
+        EXPECT_EQ(optimize({ current }, classical, { { fs, fs, fs }, {} }).front(), Spelling { TPC_C_S });
+        EXPECT_EQ(optimize({ current }, classical, { { gb, gb, gb }, {} }).front(), Spelling { TPC_D_B });
+    }
+}
+
+TEST(Engraving_SpellingOptimizer, signatureAndManualAlternatives)
+{
+    for (Key key : { Key::F_S, Key::C_S }) {
+        EXPECT_EQ(bestEnharmonicFit({ TPC_F, TPC_E_S }, key), TPC_E_S);
+        const Event leadingTone { key, { { 65, TPC_E_S } } };
+        const std::vector<Spelling> expected { { TPC_F }, { TPC_G_BB } };
+        EXPECT_EQ(alternatives(leadingTone, classical, {}), expected);
+        EXPECT_EQ(alternatives(leadingTone, modern, {}), expected);
+    }
+    EXPECT_EQ(bestEnharmonicFit({ TPC_B, TPC_C_B }, Key::G_B), TPC_C_B);
 }
 
 TEST(Engraving_SpellingOptimizer, globalConsensusPreservesInputAndFixedPitches)

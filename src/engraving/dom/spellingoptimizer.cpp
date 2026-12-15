@@ -33,136 +33,12 @@ static constexpr int intervalPenalty[13] = {
     0, 0, 0, 0, 0, 0, 1, 3, 1, 1, 1, 3, 3
 };
 
-//---------------------------------------------------------
-//   enharmonicSpelling
-//---------------------------------------------------------
-
-static const int enharmonicSpelling[15][34] = {
-    {
-//Ces f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        0, 0, 0, 0, 0, 0, 0, // b
-        1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Ges f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 0, 0, 0, 0, 0, 0, // b
-        0, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Des f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//As  f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 1, 1, 1, 1,
-        0, 1, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Es  f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 1, 1, 1,
-        0, 0, 1, 1, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Bb  f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 0, 1, 1,
-        1, 0, 0, 1, 1, 1, 1, // #     // (ws) penalty for f#
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//F   f  c  g  d  a  e  b           // extra penalty for a# b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 0, 0, 1,
-        0, 0, 0, 0, 1, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//C   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b
-        0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//G   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 0, 0, 0, 0, // b
-        1, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//D   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 0, 0, 0, // b
-        1, 1, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//A   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 0, 0, // b
-        1, 1, 1, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//E   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 1, 0, // b
-        1, 1, 1, 1, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        0, 0, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//H   f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 1, 1, // b
-        1, 1, 1, 1, 1, 0, 0,
-        0, 0, 0, 0, 0, 1, 1, // #
-        1, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Fis f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 1, 1, 1, 1, 1, // b
-        100, 1, 1, 1, 1, 1, 0,
-        0, 0, 0, 0, 0, 0, 0, // #
-        0, 1, 1, 1, 1, 1, 1 // ##
-    },
-    {
-//Cis f  c  g  d  a  e  b
-        1, 1, 1, 1, 1, 1,  // bb
-        1, 1, 0, 0, 0, 0, 0, // b  //Fis
-        100, 1, 1, 1, 1, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, // #
-        0, 0, 1, 1, 1, 1, 1 // ##
-    }
-};
-
-//---------------------------------------------------------
-//   penalty
-//---------------------------------------------------------
+// The seven diatonic spellings span F through B in C major. Each step
+// of the key signature shifts that window one fifth along the TPC axis.
+static bool inSignature(int tpc, Key key)
+{
+    return std::abs(tpc - TPC_D - int(key)) <= 3;
+}
 
 static int spellingIntervalPenalty(int firstTpc, int secondTpc)
 {
@@ -172,34 +48,19 @@ static int spellingIntervalPenalty(int firstTpc, int secondTpc)
 
 int bestEnharmonicFit(const std::vector<int> tpcs, Key key)
 {
-    int keyIndex = int(key) - int(Key::MIN);
-    if (keyIndex < 0 || keyIndex >= int(Key::NUM_OF)) {
-        return tpcs.front();
-    }
-
-    // Highest penalty in enharmonicSpelling available (100) + 1
-    int bestPenalty = 101;
-    int closestTpc = Tpc::TPC_INVALID;
-
+    int fallback = TPC_INVALID;
     for (int tpc : tpcs) {
-        if (tpc == Tpc::TPC_INVALID) {
+        if (tpc < TPC_MIN || tpc > TPC_MAX) {
             continue;
         }
-
-        int lof = tpc - Tpc::TPC_MIN;
-        if (lof < 0 || lof >= 34) {
-            continue;
+        if (key >= Key::MIN && key <= Key::MAX && inSignature(tpc, key)) {
+            return tpc;
         }
-
-        int penalty = enharmonicSpelling[keyIndex][lof];
-
-        if (penalty < bestPenalty) {
-            bestPenalty = penalty;
-            closestTpc = tpc;
+        if (fallback == TPC_INVALID) {
+            fallback = tpc;
         }
     }
-
-    return closestTpc;
+    return fallback;
 }
 
 namespace spelling {
@@ -331,7 +192,9 @@ Layer candidates(const Event& event, const Settings& settings, Search search)
                     ++homonyms;
                 }
             }
-            penalty += readability(tpc, settings);
+            if (count != 1 || !inSignature(tpc, event.key)) {
+                penalty += readability(tpc, settings);
+            }
         }
         if (choice.tpcs.size() != event.notes.size()) {
             continue;
@@ -343,8 +206,7 @@ Layer candidates(const Event& event, const Settings& settings, Search search)
         cost.changes = int(std::count(changed.begin(), changed.end(), true));
         cost.span = last - first + settings.homonymPenalty * homonyms;
         if (count == 1) {
-            // The historic key table starts at C double flat (TPC 0).
-            const int keyCost = start < 0 ? 1 : enharmonicSpelling[int(event.key) - int(Key::MIN)][start];
+            const int keyCost = inSignature(start, event.key) ? 0 : 1;
             cost.melody = keyCost * settings.keyWeight + penalty;
             cost.harmony = cost.span;
             if (singleCycle) {
@@ -437,13 +299,17 @@ void addContext(Layer& layer, const Event& event, const Context& context, const 
     if (!count || !settings.intervalWeight) {
         return;
     }
+    const double share = context.previous.empty() ? 0.0 : settings.latestShare;
+    const double uniform = (1.0 - share) / count;
     for (const auto* side : { &context.previous, &context.next }) {
         for (size_t i = 0; i < side->size(); ++i) {
             const Event& neighbor = (*side)[i];
             const Spelling other = original(neighbor);
+            const double extra = side == &context.previous && i == 0 ? share : 0.0;
+            const double weight = settings.intervalWeight * (uniform + extra);
             for (Choice& c : layer.choices) {
                 Cost cost = connection(event, c.tpcs, neighbor, other, layer.symmetric && i == 0);
-                cost.melody *= double(settings.intervalWeight) / count;
+                cost.melody *= weight;
                 c.cost = c.cost + cost;
             }
         }
@@ -452,7 +318,7 @@ void addContext(Layer& layer, const Event& event, const Context& context, const 
 
 // Local tonic votes use only MIDI pitches, projected onto the twelve
 // consecutive fifths around the key signature.
-void addVotes(Layer& layer, const std::vector<Event>& events, size_t i, const Context& context)
+void addVotes(Layer& layer, const std::vector<Event>& events, size_t i, const Context& context, double weight)
 {
     std::array<int, 12> histogram {};
     int count = 0;
@@ -489,7 +355,7 @@ void addVotes(Layer& layer, const std::vector<Event>& events, size_t i, const Co
             }
         }
         if (!c.tpcs.empty()) {
-            c.cost.melody += score / c.tpcs.size();
+            c.cost.melody += weight * score / c.tpcs.size();
         }
     }
 }
@@ -567,7 +433,7 @@ void scoreLiveLayer(Layer& layer, const std::vector<Event>& events, const Contex
         }
     }
 
-    addVotes(layer, events, 0, context);
+    addVotes(layer, events, 0, context, settings.voteWeight);
     addHorizontalCost(layer, event, context, settings);
     addContext(layer, event, context, settings);
 
@@ -585,7 +451,7 @@ void scoreLiveLayer(Layer& layer, const std::vector<Event>& events, const Contex
             }
             // Mirror candidates(): chord harmony is weighted by 0.5 and
             // readability is charged only once for octave doublings.
-            if (!refunded[pc] && recent[pc] == tpc) {
+            if (!refunded[pc] && recent[pc] == tpc && (chord || !inSignature(tpc, event.key))) {
                 c.cost.melody -= readability(tpc, settings) * (chord ? 0.5 : 1.0);
                 refunded[pc] = true;
             }
@@ -626,7 +492,7 @@ Spelling ps13(const std::vector<int>& pitches, size_t pre, size_t post)
 }
 }
 
-std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings& settings, const Context& context)
+static std::vector<Spelling> solve(const std::vector<Event>& events, const Settings& settings, const Context& context)
 {
     if (events.empty()) {
         return {};
@@ -638,7 +504,7 @@ std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings&
         if (events.size() == 1) {
             scoreLiveLayer(layer, events, context, settings);
         } else {
-            addVotes(layer, events, i, context);
+            addVotes(layer, events, i, context, settings.voteWeight);
         }
         if (!i) {
             continue;
@@ -678,6 +544,22 @@ std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings&
         index = choice.parent;
     }
     return result;
+}
+
+std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings& defaults, const Context& context)
+{
+    Settings settings = defaults;
+    if (events.size() == 1) {
+        // Live input and manual cycling use a weaker key prior than global search.
+        settings.keyWeight *= 0.25;
+        // Preserve the short-run harmony when only one or two observations are available.
+        if (context.previous.size() >= 3) {
+            settings.intervalWeight *= 1.25;
+            settings.voteWeight = 0.75;
+            settings.latestShare = 0.1;
+        }
+    }
+    return solve(events, settings, context);
 }
 
 static void applyPhraseConsensus(const std::vector<Event>& events, const Settings& settings,
@@ -747,7 +629,7 @@ static void applyPhraseConsensus(const std::vector<Event>& events, const Setting
 
 std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings)
 {
-    auto path = optimize(events, settings);
+    auto path = solve(events, settings, {});
     size_t begin = 0;
     for (size_t i = 1; i <= events.size(); ++i) {
         if (i == events.size() || events[i].startsAfterRest) {
@@ -760,8 +642,11 @@ std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Set
 
 std::vector<Spelling> alternatives(const Event& event, const Settings& settings, const Context& context)
 {
-    Layer layer = candidates(event, settings, Search::MANUAL);
-    addContext(layer, event, context, settings);
+    Settings manual = settings;
+    manual.keyWeight *= 0.25;
+    manual.intervalWeight *= 1.5;
+    Layer layer = candidates(event, manual, Search::MANUAL);
+    addContext(layer, event, context, manual);
     std::stable_sort(layer.choices.begin(), layer.choices.end(), [](const Choice& a, const Choice& b) {
         return a.cost < b.cost;
     });
