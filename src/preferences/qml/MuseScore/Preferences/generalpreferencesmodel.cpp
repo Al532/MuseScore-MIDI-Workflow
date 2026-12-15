@@ -23,6 +23,7 @@
 
 #include "languages/languageserrors.h"
 
+#include "settings.h"
 #include "log.h"
 #include "translation.h"
 
@@ -247,6 +248,19 @@ QStringList GeneralPreferencesModel::scorePathFilter() const
 {
     return { muse::qtrc("preferences", "MuseScore file") + " (*.mscz)",
              muse::qtrc("preferences", "All") + " (*)" };
+}
+
+static const Settings::Key REQUEST_PROFILE_IMPORT("midiWorkflow", "midiWorkflow/requestProfileImport");
+
+bool GeneralPreferencesModel::requestProfileImport() const
+{
+    return settings()->value(REQUEST_PROFILE_IMPORT).toBool();
+}
+
+void GeneralPreferencesModel::setRequestProfileImport(bool requested)
+{
+    settings()->setSharedValue(REQUEST_PROFILE_IMPORT, Val(requested));
+    emit requestProfileImportChanged();
 }
 
 bool GeneralPreferencesModel::showWelcomeDialog() const

@@ -28,6 +28,9 @@
 #include <QSslSocket>
 
 #include "appfactory.h"
+#ifdef MIDI_WORKFLOW_WINDOWS
+#include "midiworkflow/profileimport.h"
+#endif
 #include "internal/commandlineparser.h"
 #include "global/iapplication.h"
 
@@ -175,6 +178,12 @@ int main(int argc, char** argv)
 
     CmdOptions opt;
     opt.runMode = IApplication::RunMode::GuiApp;
+#endif
+
+#ifdef MIDI_WORKFLOW_WINDOWS
+    if (opt.runMode == IApplication::RunMode::GuiApp && !opt.app.revertToFactorySettings && !opt.startup.type) {
+        midiworkflow::offerProfileImport();
+    }
 #endif
 
     AppFactory f;

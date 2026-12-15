@@ -122,13 +122,35 @@ PreferencesPage {
 
         SeparatorLine { }
 
+        BaseSection {
+            id: profileImport
+            visible: Qt.application.name === "MuseScore4MIDIWorkflow"
+            title: "MIDI Workflow"
+            navigation.section: root.navigationSection
+            navigation.order: root.navigationOrderStart + 4
+
+            CheckBox {
+                width: parent.width
+                readonly property string language: preferencesModel.currentLanguageCode === "system"
+                                                   ? Qt.locale().name : preferencesModel.currentLanguageCode
+                text: language.startsWith("fr") ? "Proposer l’import des préférences MuseScore au prochain démarrage"
+                                                : "Offer to import MuseScore preferences on next start"
+                checked: profileImport.visible && preferencesModel.requestProfileImport
+                navigation.name: text
+                navigation.panel: profileImport.navigation
+                onClicked: preferencesModel.requestProfileImport = !preferencesModel.requestProfileImport
+            }
+        }
+
+        SeparatorLine { visible: profileImport.visible }
+
         AutomaticUpdateSection {
             isAppUpdatable: preferencesModel.isAppUpdatable()
             needCheckForNewAppVersion: preferencesModel.needCheckForNewAppVersion
             museScorePrivacyPolicyUrl: preferencesModel.museScorePrivacyPolicyUrl()
 
             navigation.section: root.navigationSection
-            navigation.order: root.navigationOrderStart + 4
+            navigation.order: root.navigationOrderStart + 5
 
             onNeedCheckForNewAppVersionChangeRequested: function(check) {
                 preferencesModel.needCheckForNewAppVersion = check

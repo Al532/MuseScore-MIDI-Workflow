@@ -10,11 +10,41 @@ The README badge finds Windows builds by the release title prefix
 Extract the whole ZIP to a new folder. Start **MuseScore MIDI Workflow.exe**.
 The app uses the Windows user profile under the name MuseScore4MIDIWorkflow.
 Settings survive replacing the folder on the same account. They do not travel
-with the ZIP. No settings are imported from Studio or older development builds.
+with the ZIP.
 
 The devel channel keeps the fork off the stable distribution channel.
 The install target compiles Release. The official updater is disabled.
 Keep these packaging changes separate from upstream MIDI contributions.
+
+## Import preferences on Windows
+
+Close all MuseScore windows before launching the new build. When a compatible
+profile is detected, choose Studio 4 or the previous development profile
+(shared with any other MuseScore4Development builds). This prompt also appears
+after upgrading an existing MIDI Workflow installation. Keep your current
+settings to dismiss it, or select **Ask me later** to decide on a later launch.
+
+To repeat the import, open **Preferences → General → MIDI Workflow**, enable
+the import prompt, apply changes, then fully quit and restart. The app copies
+saved audio, MIDI, note entry, appearance, playback and folder preferences,
+along with shortcuts, MIDI mappings, custom signatures and workspaces.
+Only matching entries are replaced. Files in custom score and soundfont
+directories stay in place. Accounts, recent documents, sessions, caches and
+fork-specific preference keys are excluded.
+
+The original profile remains unchanged. Before an import, MIDI Workflow
+backs up its INI and any files it will replace in a new
+`%LOCALAPPDATA%\MuseScore\MuseScore4MIDIWorkflow\profile-backup-*` folder.
+The live INI is `%APPDATA%\MuseScore\MuseScore4MIDIWorkflow.ini`.
+
+Run the standalone dialog and file tests on Linux with Qt 6 development files
+from the repository root.
+
+```sh
+g++ -std=c++17 -fPIC src/app/midiworkflow/profileimport.cpp buildscripts/midi/tests/profileimport.cpp \
+    $(pkg-config --cflags --libs Qt6Widgets) -o /tmp/midi-profile-test
+timeout 15s /tmp/midi-profile-test
+```
 
 ## Retry publication without rebuilding
 

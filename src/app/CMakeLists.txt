@@ -246,6 +246,7 @@ set_target_properties(MuseScoreStudio PROPERTIES OUTPUT_NAME ${EXECUTABLE_NAME})
 
 if (WIN32 AND "$ENV{MIDI_WORKFLOW_WINDOWS}" STREQUAL "ON")
     target_compile_definitions(MuseScoreStudio PRIVATE MIDI_WORKFLOW_WINDOWS)
+    target_sources(MuseScoreStudio PRIVATE midiworkflow/profileimport.cpp midiworkflow/profileimport.h)
     add_executable(MidiWorkflowLauncher WIN32 "${CMAKE_SOURCE_DIR}/buildscripts/midi/launcher.cpp")
     target_compile_features(MidiWorkflowLauncher PRIVATE cxx_std_17)
     target_link_libraries(MidiWorkflowLauncher PRIVATE shell32 user32)
