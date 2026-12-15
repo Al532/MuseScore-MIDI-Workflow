@@ -1,0 +1,80 @@
+name: 'MIDI Workflow: Publish Windows ZIP'
+
+on:
+  workflow_call:
+    inputs:
+      artifact_id:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Windows ZIP artifact ID from a completed MIDI Workflow build on main
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: midi-publish-${{ inputs.artifact_id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ARTIFACT: ${{ inputs.artifact_id }}
+    steps:
+      - name: Verify the original build and ZIP
+        shell: bash
+        run: |
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT" > artifact.json
+          run=$(jq -er '.workflow_run.id' artifact.json)
+          gh api "repos/$GH_REPO/actions/runs/$run" > run.json
+          jq -e --arg current "$GITHUB_RUN_ID" '
+            .path == ".github/workflows/midi_windows.yml" and
+            .head_branch == "main" and .head_repository.id == .repository.id and
+            .event == "workflow_dispatch" and
+            ((.id | tostring) == $current or .status == "completed")
+          ' run.json
+          sha=$(jq -er '.head_sha' run.json)
+          number=$(jq -er '.run_number' run.json)
+          name=$(jq -er '.name' artifact.json)
+          [[ "$name" =~ ^MuseScore-MIDI-Workflow-Windows-x64-[0-9]+-${number}-([0-9]+)$ ]]
+          tag="midi-win-$number-${BASH_REMATCH[1]}"
+          digest=$(jq -er '.digest' artifact.json)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT/zip" > "$name.zip"
+          echo "${digest#sha256:}  $name.zip" | sha256sum -c -
+          unzip -tq "$name.zip"
+          unzip -Z1 "$name.zip" > files.txt
+          grep -Fx 'MuseScore MIDI Workflow.exe' files.txt
+          grep -Fx 'bin/MuseScore4.exe' files.txt
+          printf 'TAG=%s\nSHA=%s\nNAME=%s\n' "$tag" "$sha" "$name" >> "$GITHUB_ENV"
+
+      - name: Publish or verify the existing pre-release
+        shell: bash
+        run: |
+          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" \
+            --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+          if [[ -n "$existing" && "$existing" != "$SHA" ]]; then
+            echo "::error::Existing tag $TAG points to a different commit"
+            exit 1
+          fi
+          if ! gh release view "$TAG" --json url; then
+            gh release create "$TAG" "$NAME.zip" --target "$SHA" --prerelease \
+              --title "$NAME" --notes 'Extract the entire Windows x64 ZIP and run MuseScore MIDI Workflow.exe. Settings are stored separately from MuseScore Studio.'
+          fi
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$SHA"
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > release.json
+          url=$(jq -er --arg file "$NAME.zip" '
+            select(.prerelease and (.draft | not)) | .assets[] |
+            select(.name == $file and .state == "uploaded") | .browser_download_url
+          ' release.json)
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors \
+            --output public.zip "$url"
+          cmp "$NAME.zip" public.zip
+          echo "[Download verified Windows ZIP]($url)" >> "$GITHUB_STEP_SUMMARY"

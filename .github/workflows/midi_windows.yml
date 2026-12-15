@@ -16,7 +16,6 @@ jobs:
     runs-on: windows-2025
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
-      name: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -82,22 +81,9 @@ jobs:
   publish:
     needs: build
     if: inputs.prerelease && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: write
-    steps:
-      - name: Publish the original Actions ZIP
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT: ${{ needs.build.outputs.artifact }}
-          NAME: ${{ needs.build.outputs.name }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$NAME.zip"
-          unzip -tq "$NAME.zip"
-          unzip -Z1 "$NAME.zip" > files.txt
-          grep -Fx 'MuseScore MIDI Workflow.exe' files.txt
-          grep -Fx 'bin/MuseScore4.exe' files.txt
-          gh release create "midi-win-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT" "$NAME.zip" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "$NAME" --notes 'Extract the entire Windows x64 ZIP and run MuseScore MIDI Workflow.exe. Settings are stored separately from MuseScore Studio.'
+    uses: ./.github/workflows/midi_publish.yml
+    with:
+      artifact_id: ${{ needs.build.outputs.artifact }}
