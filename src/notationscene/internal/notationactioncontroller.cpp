@@ -397,7 +397,7 @@ void NotationActionController::init()
         const auto choice = interactive()->questionSync(
             muse::trc("notation", "Optimize enharmonic spelling for each melodic line?"),
             muse::trc("notation", "After splitting the music into parts, MuseScore can respell notes (for example, F♯ as G♭) "
-                      "to make each melody easier to read. This does not change how the music sounds. "
+                      "to make each melody easier to read. "
                       "Choose which pitch views to optimize, or keep the original spelling."),
             {
                 IInteractive::ButtonData(keepSpelling, muse::trc("notation", "Keep original spelling")),
