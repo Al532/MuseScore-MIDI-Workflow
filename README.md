@@ -8,7 +8,11 @@
 
 [![MIDI input comparison — MuseScore Studio on the left and MuseScore MIDI Workflow on the right](docs/midi-comparison.webp)](https://raw.githubusercontent.com/Al532/MuseScore-MIDI-Workflow/main/docs/MuseScore-MIDI-Workflow.mp4)
 
-[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-0969DA?style=for-the-badge)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases/download/v4.7.8-midi.20261215.2/MuseScore-MIDI-Workflow-4.7.8-20261215-r2-Windows-x64.zip)
+[![Windows x64 pre-releases](https://img.shields.io/badge/Windows_x64-pre--releases-0969DA?style=for-the-badge)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases?q=MuseScore-MIDI-Workflow-Windows-x64)
+
+Under **Assets**, download the ZIP named `MuseScore-MIDI-Workflow-Windows-x64-…zip`. Extract the entire archive and run **MuseScore MIDI Workflow.exe**.
+
+[Previous Windows release (4.7.8 MIDI 20261215.2)](https://github.com/Al532/MuseScore-MIDI-Workflow/releases/download/v4.7.8-midi.20261215.2/MuseScore-MIDI-Workflow-4.7.8-20261215-r2-Windows-x64.zip)
 
 ## Highlights
 
