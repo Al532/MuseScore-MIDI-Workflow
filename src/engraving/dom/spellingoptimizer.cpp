@@ -512,6 +512,76 @@ void addHorizontalCost(Layer& layer, const Event& event, const Context& context,
     }
 }
 
+// Live input only. The most recent spelling of each pitch class supersedes
+// older evidence, even when the new spelling is ordinary.
+void scoreLiveLayer(Layer& layer, const std::vector<Event>& events, const Context& context, const Settings& settings)
+{
+    const Event& event = events.front();
+    std::array<int, TPC_DELTA_ENHARMONIC> recent;
+    recent.fill(TPC_INVALID);
+    for (const Event& previous : context.previous) {
+        if (previous.key != event.key) {
+            break;
+        }
+        for (const Pitch& note : previous.notes) {
+            int& tpc = recent[residue(note.tpc)];
+            if (tpc == TPC_INVALID) {
+                tpc = note.tpc;
+            }
+        }
+    }
+
+    const Event* previous = context.previous.empty() ? nullptr : &context.previous.front();
+    const bool repeated = previous && previous->key == event.key && event.notes.size() > 1
+                          && previous->notes.size() == event.notes.size()
+                          && std::equal(event.notes.begin(), event.notes.end(), previous->notes.begin(),
+                                        [](const Pitch& a, const Pitch& b) { return a.pitch == b.pitch; });
+    const auto isDouble = [](int tpc) { return tpc < TPC_F_B || tpc > TPC_B_S; };
+    const bool reuseDouble = std::any_of(event.notes.begin(), event.notes.end(), [&](const Pitch& note) {
+        const int tpc = recent[residue(note.tpc)];
+        return tpc != TPC_INVALID && isDouble(tpc);
+    });
+    if (settings.forbidDoubles && reuseDouble) {
+        Settings relaxed = settings;
+        relaxed.forbidDoubles = false;
+        Layer extra = candidates(event, relaxed, Search::AUTOMATIC);
+        for (Choice& c : extra.choices) {
+            // Never introduce an unrelated double accidental in the same chord.
+            if (std::any_of(c.tpcs.begin(), c.tpcs.end(), isDouble)
+                && std::all_of(c.tpcs.begin(), c.tpcs.end(), [&](int t) {
+                return !isDouble(t) || recent[residue(t)] == t;
+            })) {
+                layer.choices.push_back(std::move(c));
+            }
+        }
+    }
+
+    addVotes(layer, events, 0, context);
+    addHorizontalCost(layer, event, context, settings);
+    addContext(layer, event, context, settings);
+
+    constexpr double repeatPenalty = 2.2;
+    const bool chord = std::any_of(event.notes.begin(), event.notes.end(), [&](const Pitch& n) {
+        return residue(n.tpc) != residue(event.notes.front().tpc);
+    });
+    for (Choice& c : layer.choices) {
+        std::array<bool, TPC_DELTA_ENHARMONIC> refunded {};
+        for (size_t j = 0; j < c.tpcs.size(); ++j) {
+            const int tpc = c.tpcs[j];
+            const int pc = residue(tpc);
+            if (repeated && tpc != previous->notes[j].tpc) {
+                c.cost.melody += repeatPenalty;
+            }
+            // Mirror candidates(): chord harmony is weighted by 0.5 and
+            // readability is charged only once for octave doublings.
+            if (!refunded[pc] && recent[pc] == tpc) {
+                c.cost.melody -= readability(tpc, settings) * (chord ? 0.5 : 1.0);
+                refunded[pc] = true;
+            }
+        }
+    }
+}
+
 // Meredith (2006), PS13 stage 1. Chroma and diatonic index zero are A.
 // The post window includes the current note. Ties favour the lowest index.
 Spelling ps13(const std::vector<int>& pitches, size_t pre, size_t post)
@@ -554,10 +624,10 @@ std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings&
     layers.reserve(events.size());
     for (size_t i = 0; i < events.size(); ++i) {
         Layer& layer = layers.emplace_back(candidates(events[i], settings, Search::AUTOMATIC));
-        addVotes(layer, events, i, context);
         if (events.size() == 1) {
-            addHorizontalCost(layer, events[i], context, settings);
-            addContext(layer, events[i], context, settings);
+            scoreLiveLayer(layer, events, context, settings);
+        } else {
+            addVotes(layer, events, i, context);
         }
         if (!i) {
             continue;
