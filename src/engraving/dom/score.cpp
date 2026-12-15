@@ -1062,7 +1062,7 @@ static int chordEnharmonicDelta(const std::vector<Note*>& notes)
     return bestDelta;
 }
 
-static std::vector<int> nextChordSpelling(Selection& selection, const std::vector<Note*>& notes, bool both)
+static std::vector<int> nextChordSpelling(Selection& selection, const std::vector<Note*>& notes, bool both, bool singleGroup)
 {
     // A correction can leave the first note unchanged. Track the whole
     // spelling so that another edit to any selected note restarts the cycle.
@@ -1089,11 +1089,8 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
         origin.push_back(cycle.origin);
     }
 
-    if (notes.size() == 1) {
-        return { nextSingleEnharmonic(current.front(), origin.front()) };
-    }
-
-    if (selection.chordAnchorNote()) {
+    // A range edit can change the neighbors during the cycle.
+    if (notes.size() == 1 ? singleGroup : bool(selection.chordAnchorNote())) {
         const auto alternatives = chordEnharmonicAlternatives(notes, origin);
         if (!alternatives.empty()) {
             if (current == origin) {
@@ -1106,6 +1103,10 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
             }
             return origin;
         }
+    }
+
+    if (notes.size() == 1) {
+        return { nextSingleEnharmonic(current.front(), origin.front()) };
     }
 
     // Preserve the structural toggle for partial selections and chords
@@ -1160,7 +1161,7 @@ void Score::cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch
             continue;
         }
 
-        const auto target = nextChordSpelling(selection, notes, updateBothSpellings);
+        const auto target = nextChordSpelling(selection, notes, updateBothSpellings, groups.size() == 1);
         for (size_t i = 0; i < notes.size(); ++i) {
             Note* note = notes[i];
             const int tpc = target[i];

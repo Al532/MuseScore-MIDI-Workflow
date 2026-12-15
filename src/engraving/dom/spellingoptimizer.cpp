@@ -296,8 +296,11 @@ Layer candidates(const Event& event, const Settings& settings, Search search)
     const double target = double(TPC_D) + int(event.key) * settings.keyInfluence;
     // Enumerate only distinct cuts of the circle of fifths, never the
     // Cartesian product of spellings. Octave doublings share one choice.
-    const int low = settings.forbidDoubles || manual ? TPC_F_B : TPC_F_BB;
-    const int high = settings.forbidDoubles || manual ? TPC_B_S : TPC_B_SS;
+    // Explicit single-note cycling keeps its full range in either preset.
+    // Chord alternatives still exclude doubles.
+    const bool singleCycle = manual && event.notes.size() == 1;
+    const int low = singleCycle ? TPC_G_BB : (settings.forbidDoubles || manual ? TPC_F_B : TPC_F_BB);
+    const int high = singleCycle ? TPC_A_SS : (settings.forbidDoubles || manual ? TPC_B_S : TPC_B_SS);
     for (int start = low; start <= high; ++start) {
         if (!present[residue(start)]) {
             continue;
@@ -344,6 +347,14 @@ Layer candidates(const Event& event, const Settings& settings, Search search)
             const int keyCost = start < 0 ? 1 : enharmonicSpelling[int(event.key) - int(Key::MIN)][start];
             cost.melody = keyCost * settings.keyWeight + penalty;
             cost.harmony = cost.span;
+            if (singleCycle) {
+                // Manual cycling demotes doubles more strongly than rare singles.
+                if (settings.forbidDoubles && (start < TPC_F_B || start > TPC_B_S)) {
+                    cost.melody += 2 * settings.rarePenalty;
+                }
+                // Break equal melodic costs by proximity to the key on the circle of fifths.
+                cost.distance = std::abs(start - target);
+            }
         } else {
             // Treat the three-note subset like a diminished seventh. Resolve
             // its actual span only after considering melodic continuity.

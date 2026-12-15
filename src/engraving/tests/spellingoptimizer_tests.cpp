@@ -31,6 +31,33 @@ namespace {
 constexpr Settings classical {};
 constexpr Settings modern { true, true };
 
+TEST(Engraving_SpellingOptimizer, singleNoteCycleRanksByKeyAndNeighbors)
+{
+    Event d { Key::F_S, { { 62, TPC_D } } };
+    const std::vector<Spelling> sharps { { TPC_C_SS }, { TPC_E_BB } };
+    const std::vector<Spelling> flats { { TPC_E_BB }, { TPC_C_SS } };
+    EXPECT_EQ(alternatives(d, classical, {}), sharps);
+    EXPECT_EQ(alternatives(d, modern, {}), sharps);
+    d.key = Key::G_B;
+    EXPECT_EQ(alternatives(d, classical, {}), flats);
+
+    d.key = Key::C;
+    const Event fs { Key::C, { { 66, TPC_F_S } } };
+    const Event gb { Key::C, { { 66, TPC_G_B } } };
+    EXPECT_EQ(alternatives(d, classical, { { fs }, {} }), sharps);
+    EXPECT_EQ(alternatives(d, classical, { {}, { gb } }), flats);
+}
+
+TEST(Engraving_SpellingOptimizer, singleNoteCycleSoftensPresetRestrictions)
+{
+    const Event c { Key::C, { { 60, TPC_C } } };
+    const std::vector<Spelling> rareFirst { { TPC_B_S }, { TPC_D_BB } };
+    const std::vector<Spelling> doubleFirst { { TPC_D_BB }, { TPC_B_S } };
+    EXPECT_EQ(alternatives(c, classical, {}), rareFirst);
+    EXPECT_EQ(alternatives(c, Settings { false, true }, {}), doubleFirst);
+    EXPECT_EQ(alternatives(c, modern, {}), rareFirst);
+}
+
 TEST(Engraving_SpellingOptimizer, looksAheadAndCoversShortTails)
 {
     const Event ambiguous { Key::C, { { 61, TPC_D_B } } };
