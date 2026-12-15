@@ -492,7 +492,8 @@ Spelling ps13(const std::vector<int>& pitches, size_t pre, size_t post)
 }
 }
 
-static std::vector<Spelling> solve(const std::vector<Event>& events, const Settings& settings, const Context& context)
+static std::vector<Spelling> solve(const std::vector<Event>& events, const Settings& settings,
+                                   const Context& context, const std::vector<Spelling>* guide = nullptr)
 {
     if (events.empty()) {
         return {};
@@ -505,6 +506,19 @@ static std::vector<Spelling> solve(const std::vector<Event>& events, const Setti
             scoreLiveLayer(layer, events, context, settings);
         } else {
             addVotes(layer, events, i, context, settings.voteWeight);
+        }
+        if (guide && !(*guide)[i].empty()) {
+            // Normalize per attack so a large chord cannot dominate the melodic path.
+            constexpr double consensusWeight = 1.5;
+            const Spelling& targets = (*guide)[i];
+            for (Choice& choice : layer.choices) {
+                for (size_t j = 0; j < choice.tpcs.size(); ++j) {
+                    const int target = targets[j];
+                    if (target != TPC_INVALID && target != choice.tpcs[j]) {
+                        choice.cost.melody += consensusWeight / choice.tpcs.size();
+                    }
+                }
+            }
         }
         if (!i) {
             continue;
@@ -562,8 +576,9 @@ std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings&
     return solve(events, settings, context);
 }
 
-static void applyPhraseConsensus(const std::vector<Event>& events, const Settings& settings,
-                                 std::vector<Spelling>& path, size_t begin, size_t end)
+static void collectPhraseConsensus(const std::vector<Event>& events, const Settings& settings,
+                                   const std::vector<Spelling>& path, size_t begin, size_t end,
+                                   std::vector<Spelling>& guide)
 {
     if (end - begin < 2) {
         return;
@@ -606,7 +621,7 @@ static void applyPhraseConsensus(const std::vector<Event>& events, const Setting
             const int local = path[i][j];
             // The local path breaks ties. In short phrases even unanimous
             // windows can drift. Require support from the input spelling
-            // or a simpler accidental before overriding the local path.
+            // or a simpler accidental before proposing a change.
             const int t = first[k];
             const bool rareOrDouble = local < TPC_G_B || local > TPC_A_S;
             if (!note.fixed && t == second[k] && t >= TPC_G_B && t <= TPC_A_S
@@ -621,7 +636,16 @@ static void applyPhraseConsensus(const std::vector<Event>& events, const Setting
             if (std::any_of(allowed.choices.begin(), allowed.choices.end(), [&](const Choice& c) {
                 return c.tpcs == proposed;
             })) {
-                path[i] = std::move(proposed);
+                // Only disagreements give the second search new evidence.
+                if (guide.empty()) {
+                    guide.resize(events.size());
+                }
+                for (size_t j = 0; j < proposed.size(); ++j) {
+                    if (proposed[j] == path[i][j]) {
+                        proposed[j] = TPC_INVALID;
+                    }
+                }
+                guide[i] = std::move(proposed);
             }
         }
     }
@@ -629,15 +653,21 @@ static void applyPhraseConsensus(const std::vector<Event>& events, const Setting
 
 std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings)
 {
-    auto path = solve(events, settings, {});
+    Settings global = settings;
+    global.voteWeight = 1.5;
+    auto path = solve(events, global, {});
+    std::vector<Spelling> guide;
     size_t begin = 0;
     for (size_t i = 1; i <= events.size(); ++i) {
         if (i == events.size() || events[i].startsAfterRest) {
-            applyPhraseConsensus(events, settings, path, begin, i);
+            collectPhraseConsensus(events, global, path, begin, i, guide);
             begin = i;
         }
     }
-    return path;
+    if (guide.empty()) {
+        return path;
+    }
+    return solve(events, global, {}, &guide);
 }
 
 std::vector<Spelling> alternatives(const Event& event, const Settings& settings, const Context& context)

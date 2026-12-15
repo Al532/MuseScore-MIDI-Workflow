@@ -63,7 +63,7 @@ struct Context {
 };
 
 std::vector<Spelling> optimize(const std::vector<Event>& events, const Settings& settings, const Context& context = {});
-// One local search per section with two PS13 windows per phrase. Never used for live input.
+// Global search with an optional second pass guided by two PS13 windows per phrase.
 std::vector<Spelling> optimizeGlobal(const std::vector<Event>& events, const Settings& settings);
 std::vector<Spelling> alternatives(const Event& event, const Settings& settings, const Context& context);
 }

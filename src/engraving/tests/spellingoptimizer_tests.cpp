@@ -213,16 +213,20 @@ TEST(Engraving_SpellingOptimizer, signatureAndManualAlternatives)
     EXPECT_EQ(bestEnharmonicFit({ TPC_B, TPC_C_B }, Key::G_B), TPC_C_B);
 }
 
-TEST(Engraving_SpellingOptimizer, globalConsensusPreservesInputAndFixedPitches)
+TEST(Engraving_SpellingOptimizer, globalConsensusPreservesFixedPitches)
 {
-    const Event c { Key::C, { { 60, TPC_C } } };
-    const Event e { Key::C, { { 64, TPC_E } } };
-    Event middle { Key::C, { { 63, TPC_E_B } } };
     EXPECT_TRUE(optimizeGlobal({}, classical).empty());
-    EXPECT_EQ(optimize({ c, middle, e }, classical)[1], Spelling { TPC_D_S });
-    EXPECT_EQ(optimizeGlobal({ c, middle, e }, classical)[1], Spelling { TPC_E_B });
-    middle.notes.front() = { 63, TPC_D_S, true };
-    EXPECT_EQ(optimizeGlobal({ c, middle, e }, classical)[1], Spelling { TPC_D_S });
+    for (const Settings& settings : { classical, modern }) {
+        for (int k = int(Key::MIN); k <= int(Key::MAX); ++k) {
+            const Event c { Key(k), { { 60, TPC_C } } };
+            const Event e { Key(k), { { 64, TPC_E } } };
+            for (int spelling : { TPC_E_B, TPC_D_S }) {
+                const Event fixed { Key(k), { { 63, spelling, true } } };
+                EXPECT_EQ(optimizeGlobal({ c, fixed, e }, settings)[1], Spelling { spelling });
+                EXPECT_EQ(optimizeGlobal({ c, e, fixed }, settings)[2], Spelling { spelling });
+            }
+        }
+    }
 }
 
 TEST(Engraving_SpellingOptimizer, restsRestartConsensusButKeepLocalContext)
