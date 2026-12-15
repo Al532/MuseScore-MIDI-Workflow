@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       prerelease:
-        description: Publish this build as a public GitHub pre-release
+        description: Publish a public GitHub pre-release after a successful build on main
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read

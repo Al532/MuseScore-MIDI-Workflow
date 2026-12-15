@@ -1,10 +1,11 @@
 # Windows builds for MIDI Workflow
 
 In Actions, select **MIDI Workflow: Windows x64 ZIP** and run it on main.
-Leave publication unchecked for a test run (artifacts are accessible
-to users with repository read access). Check it to also create a public
-pre-release from the same ZIP. The existing download badge is pinned to
-a specific release and must be updated separately after testing.
+By default, each successful build on main publishes the same ZIP as a
+public GitHub pre-release. Uncheck publication for an artifact-only test.
+Other branches only produce artifacts. Existing releases are kept.
+The download badge is pinned to a specific release and must be updated
+separately after testing.
 
 Extract the whole ZIP to a new folder. Start **MuseScore MIDI Workflow.exe**.
 The app uses the Windows user profile under the name MuseScore4MIDIWorkflow.
