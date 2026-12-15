@@ -1089,8 +1089,12 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
         origin.push_back(cycle.origin);
     }
 
+    // An octave group cycles like one note, even inside a larger chord.
     // A range edit can change the neighbors during the cycle.
-    if (notes.size() == 1 ? singleGroup : bool(selection.chordAnchorNote())) {
+    const bool onePitchClass = std::all_of(notes.begin(), notes.end(), [&](const Note* n) {
+        return n->pitch() % PITCH_DELTA_OCTAVE == notes.front()->pitch() % PITCH_DELTA_OCTAVE;
+    });
+    if (onePitchClass ? singleGroup : bool(selection.chordAnchorNote())) {
         const auto alternatives = chordEnharmonicAlternatives(notes, origin);
         if (!alternatives.empty()) {
             if (current == origin) {
@@ -1105,8 +1109,8 @@ static std::vector<int> nextChordSpelling(Selection& selection, const std::vecto
         }
     }
 
-    if (notes.size() == 1) {
-        return { nextSingleEnharmonic(current.front(), origin.front()) };
+    if (onePitchClass) {
+        return std::vector<int>(notes.size(), nextSingleEnharmonic(current.front(), origin.front()));
     }
 
     // Preserve the structural toggle for partial selections and chords
@@ -1148,8 +1152,13 @@ void Score::cycleEnharmonicSpelling(bool both, bool currentOnlyInTransposedPitch
 
         // Process a tie chain once, keeping the independent attacks in
         // every later chord. Plan all groups before changing any TPC.
-        if (chains.insert(note->firstTiedNote()).second) {
-            groups[note->chord()].push_back(note);
+        // Expand before building the cycle so each doubling retains its own
+        // origin, transposed spelling and tie chain for restoration.
+        for (Note* partner : note->chord()->notes()) {
+            if (partner->pitch() % PITCH_DELTA_OCTAVE == note->pitch() % PITCH_DELTA_OCTAVE
+                && chains.insert(partner->firstTiedNote()).second) {
+                groups[note->chord()].push_back(partner);
+            }
         }
     }
 

@@ -296,9 +296,9 @@ Layer candidates(const Event& event, const Settings& settings, Search search)
     const double target = double(TPC_D) + int(event.key) * settings.keyInfluence;
     // Enumerate only distinct cuts of the circle of fifths, never the
     // Cartesian product of spellings. Octave doublings share one choice.
-    // Explicit single-note cycling keeps its full range in either preset.
+    // Explicit cycling of one pitch class keeps its full range in either preset.
     // Chord alternatives still exclude doubles.
-    const bool singleCycle = manual && event.notes.size() == 1;
+    const bool singleCycle = manual && count == 1;
     const int low = singleCycle ? TPC_G_BB : (settings.forbidDoubles || manual ? TPC_F_B : TPC_F_BB);
     const int high = singleCycle ? TPC_A_SS : (settings.forbidDoubles || manual ? TPC_B_S : TPC_B_SS);
     for (int start = low; start <= high; ++start) {

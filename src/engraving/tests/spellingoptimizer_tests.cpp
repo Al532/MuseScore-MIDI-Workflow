@@ -48,6 +48,22 @@ TEST(Engraving_SpellingOptimizer, singleNoteCycleRanksByKeyAndNeighbors)
     EXPECT_EQ(alternatives(d, classical, { {}, { gb } }), flats);
 }
 
+TEST(Engraving_SpellingOptimizer, manualOctavesShareTheFullSingleNoteCycle)
+{
+    const Event octaves { Key::F_S, { { 50, TPC_D }, { 62, TPC_D }, { 74, TPC_D } } };
+    const std::vector<Spelling> expected { { TPC_C_SS, TPC_C_SS, TPC_C_SS }, { TPC_E_BB, TPC_E_BB, TPC_E_BB } };
+    for (const Settings& settings : { classical, modern }) {
+        EXPECT_EQ(alternatives(octaves, settings, {}), expected);
+        const Event mixed { Key::C, { { 54, TPC_F_S }, { 56, TPC_G_S }, { 66, TPC_F_S }, { 68, TPC_G_S } } };
+        const auto choices = alternatives(mixed, settings, {});
+        ASSERT_FALSE(choices.empty());
+        for (const auto& choice : choices) {
+            EXPECT_EQ(choice[0], choice[2]);
+            EXPECT_EQ(choice[1], choice[3]);
+        }
+    }
+}
+
 TEST(Engraving_SpellingOptimizer, singleNoteCycleSoftensPresetRestrictions)
 {
     const Event c { Key::C, { { 60, TPC_C } } };

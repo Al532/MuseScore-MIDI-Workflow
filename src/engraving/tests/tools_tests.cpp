@@ -24,6 +24,7 @@
 
 #include <memory>
 
+#include "engraving/dom/chord.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/note.h"
@@ -253,5 +254,34 @@ TEST_F(Engraving_ToolsTests, changeEnharmonicFollowingPitchMode)
         } else {
             EXPECT_EQ(note->tpc1(), concertSpelling);
         }
+    }
+}
+
+TEST_F(Engraving_ToolsTests, cycleSelectedPitchClassInsideChord)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(TOOLS_DATA_DIR + u"change-enharmonic.mscx"));
+    ASSERT_TRUE(score);
+    score->style().set(Sid::concertPitch, true);
+    score->cmdSelectAll();
+    const auto notes = score->selection().uniqueNotes();
+    ASSERT_FALSE(notes.empty());
+    Note* bass = notes.front();
+    ASSERT_EQ(bass->pitch(), 58);
+    Note* fifth = bass->clone();
+    fifth->setPitch(65, TPC_F, TPC_G);
+    bass->chord()->add(fifth);
+    Note* octave = bass->clone();
+    octave->setPitch(70, TPC_B_B, TPC_C);
+    bass->chord()->add(octave);
+    score->doLayout();
+    score->select(octave, SelectType::SINGLE);
+
+    for (int expected : { TPC_A_S, TPC_B_B }) {
+        score->startCmd(TranslatableString::untranslatable("Cycle octave"));
+        score->cycleEnharmonicSpelling(true, true);
+        score->endCmd();
+        EXPECT_EQ(bass->tpc1(), expected);
+        EXPECT_EQ(octave->tpc1(), expected);
+        EXPECT_EQ(fifth->tpc1(), TPC_F);
     }
 }
