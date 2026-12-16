@@ -343,6 +343,50 @@ Tuplet* Score::addTuplet(ChordRest* destinationChordRest, Fraction ratio, Tuplet
     return tuplet;
 }
 
+// Called inside the first note's undo command, including for MIDI input.
+bool Score::prepareInputTuplet()
+{
+    const TupletInput input = m_is.tupletInput();
+    if (!noteEntryMode() || !input.waiting) {
+        return true;
+    }
+
+    ChordRest* cr = m_is.cr();
+    if (!cr || cr->isMeasureRepeat() || cr->measure()->isMMRest()) {
+        return false;
+    }
+
+    // Number of ordinary units occupied by each preset, indexed by its numerator.
+    static constexpr int normalNotes[] = { 0, 0, 3, 2, 3, 4, 4, 4, 6, 8 };
+    const Fraction ratio(input.count, normalNotes[input.count]);
+    const TDuration unit = m_is.duration();
+    if (!unit.isValid() || unit.isMeasure() || unit.isZero()) {
+        return false;
+    }
+    const Fraction length = (unit.fraction() * ratio.denominator()).reduced();
+    if (!TDuration::isValid(length) || TDuration(length) < TDuration(DurationType::V_512TH)) {
+        return false;
+    }
+    const Fraction end = cr->tick() + actualTicks(length, cr->tuplet(), cr->staff()->timeStretch(cr->tick()));
+    if (end > cr->measure()->endTick() || (cr->tuplet() && end > cr->tuplet()->endTick())) {
+        MScore::setError(MsError::TUPLET_CROSSES_BAR);
+        return false;
+    }
+
+    changeCRlen(cr, length);
+    Tuplet* group = addTuplet(cr, ratio, input.numberType, input.bracketType);
+    if (!group || group->elements().empty()) {
+        return false;
+    }
+    // addTuplet selects the second element if the first was a chord.
+    // In note input the incoming pitch belongs at the original position.
+    m_is.setTrack(group->track());
+    m_is.setSegment(toChordRest(group->elements().front())->segment());
+    m_is.setDuration(unit);
+    m_is.beginInputTuplet();
+    return true;
+}
+
 //---------------------------------------------------------
 //   addRest
 //    create one Rest at tick with duration d
@@ -2237,7 +2281,7 @@ void Score::cmdAddTie(bool addToChord)
         NoteVal nval(note->noteVal());
         if (!n) {
             n = addPitch(nval, addFlag);
-            if (staffMove != 0) {
+            if (n && staffMove != 0) {
                 undo(new ChangeChordStaffMove(n->chord(), staffMove));
             }
         } else {
@@ -4728,6 +4772,9 @@ void Score::enterRest(const TDuration& d, InputState* externalInputState)
 
     expandVoice(is.segment(), is.track());
 
+    if (!externalInputState && !prepareInputTuplet()) {
+        return;
+    }
     if (!is.cr()) {
         LOGD("cannot enter rest here");
         return;

@@ -65,6 +65,7 @@ public:
     muse::Ret putNote(const muse::PointF& pos, bool replace, bool insert) override;
     void removeNote(const muse::PointF& pos) override;
 
+    void cancelTupletInput() override;
     void addTuplet(const TupletOptions& options) override;
 
     void addSlur(mu::engraving::Slur* slur) override;

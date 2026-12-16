@@ -197,8 +197,18 @@ void NoteInputBarModel::updateItemsStateChecked(const ActionCode& actionCode, bo
     }
 }
 
+QString NoteInputBarModel::tupletLabel() const
+{
+    const auto& input = noteInputState().tupletInput();
+    if (!isNoteInputMode() || !input.count) {
+        return {};
+    }
+    return QString::number(input.count) + (input.continuous ? QStringLiteral("∞") : QString());
+}
+
 void NoteInputBarModel::updateState()
 {
+    emit tupletLabelChanged();
     for (int i = 0; i < rowCount(); ++i) {
         MenuItem& item = this->item(i);
         UiActionState state = item.state();
@@ -214,6 +224,7 @@ void NoteInputBarModel::updateState()
 void NoteInputBarModel::updateNoteInputState()
 {
     updateNoteInputModeState();
+    updateItemsStateChecked(TUPLET_ACTION_CODE, !tupletLabel().isEmpty());
     updateNoteDotState();
     updateNoteDurationState();
     updateNoteAccidentalState();

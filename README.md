@@ -29,6 +29,7 @@ MIDI Workflow keeps its settings separate from MuseScore Studio. To import your 
 
 ## More workflow improvements
 
+- **Single or continuous tuplets.** In step-time note input, choose the written note value. For eighth-note triplets, press **4**, then **Ctrl+3** once for one group or twice before the first note or rest for a series. The toolbar shows **3** or **3∞**. There is no time limit between presses. Press **Esc** to stop repeating and stay in note input. The same gesture works with **Ctrl+2** through **Ctrl+9** (**Cmd** on Mac). Outside note input, the shortcuts still subdivide the selection.
 - By default, pressing **J** in transposed view leaves the concert-pitch spelling intact, preventing accidental overwrites.
 - After entering a chord, you can respell, copy, or delete it as a whole even after the input cursor advances.
 - Apply a tie to a selected rest to extend the preceding note or chord in the same voice. This lets you tie into a triplet without leaving note input mode.

@@ -34,6 +34,9 @@
 #include "../types/types.h"
 
 namespace mu::engraving {
+enum class TupletNumberType : unsigned char;
+enum class TupletBracketType : unsigned char;
+
 class ChordRest;
 class Drumset;
 class EngravingItem;
@@ -59,6 +62,16 @@ enum class NoteEntryMethod : char {
 //---------------------------------------------------------
 //   InputState
 //---------------------------------------------------------
+
+// A preset waits for a note or rest. A second press switches on repetition
+// without writing anything to the score or starting an undo command.
+struct TupletInput {
+    int count = 0;
+    bool continuous = false;
+    bool waiting = false;
+    TupletNumberType numberType {};
+    TupletBracketType bracketType {};
+};
 
 class InputState
 {
@@ -113,7 +126,18 @@ public:
     void setBeamMode(BeamMode m) { m_beamMode = m; }
 
     bool noteEntryMode() const { return m_noteEntryMode; }
-    void setNoteEntryMode(bool v) { m_noteEntryMode = v; }
+    void setNoteEntryMode(bool v)
+    {
+        m_noteEntryMode = v;
+        if (!v) {
+            cancelTupletInput();
+        }
+    }
+
+    const TupletInput& tupletInput() const { return m_tupletInput; }
+    void requestTuplet(int count, TupletNumberType numberType, TupletBracketType bracketType);
+    void cancelTupletInput() { m_tupletInput = {}; }
+    void beginInputTuplet() { m_tupletInput.waiting = false; }
 
     NoteEntryMethod noteEntryMethod() const { return m_noteEntryMethod; }
     void setNoteEntryMethod(NoteEntryMethod m) { m_noteEntryMethod = m; }
@@ -152,6 +176,7 @@ private:
     Segment* m_lastSegment = nullptr;
     Segment* m_segment = nullptr; // current segment
 
+    TupletInput m_tupletInput;
     bool m_noteEntryMode = false;
     NoteEntryMethod m_noteEntryMethod = NoteEntryMethod::BY_NOTE_NAME;
 

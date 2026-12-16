@@ -916,10 +916,12 @@ TEST_F(Engraving_NoteTests, midiChordSelectionSupportsRespellingAndDeletion)
     Note* lastNote = score->addMidiPitch(66, true, false);
     ASSERT_TRUE(lastNote);
     Articulation* accent = Factory::createArticulation(lastNote->chord());
+    accent->setParent(lastNote->chord());
     accent->setSymId(SymId::articAccentAbove);
     accent->setTrack(lastNote->track());
     score->undoAddElement(accent);
     Fingering* fingering = Factory::createFingering(lastNote);
+    fingering->setParent(lastNote);
     fingering->setXmlText("2");
     fingering->setTrack(lastNote->track());
     score->undoAddElement(fingering);
@@ -1019,6 +1021,125 @@ TEST_F(Engraving_NoteTests, cycleRangeWithPartialTie)
         EXPECT_EQ(b->tpc(), flat ? TPC_G_B : TPC_F_S);
         EXPECT_EQ(d->tpc(), flat ? TPC_A_B : TPC_G_S);
     }
+}
+
+static void requestInputTuplet(InputState& input, int count)
+{
+    input.requestTuplet(count, TupletNumberType::SHOW_NUMBER, TupletBracketType::AUTO_BRACKET);
+}
+
+TEST_F(Engraving_NoteTests, tupletShortcutRequiresNoteInput)
+{
+    InputState input;
+    requestInputTuplet(input, 3);
+    EXPECT_EQ(input.tupletInput().count, 0);
+    input.setNoteEntryMode(true);
+    requestInputTuplet(input, 3);
+    requestInputTuplet(input, 5);
+    EXPECT_EQ(input.tupletInput().count, 5);
+    EXPECT_FALSE(input.tupletInput().continuous);
+    requestInputTuplet(input, 5);
+    EXPECT_TRUE(input.tupletInput().continuous);
+    input.setNoteEntryMode(false);
+    EXPECT_EQ(input.tupletInput().count, 0);
+}
+
+TEST_F(Engraving_NoteTests, singleTupletUsesWrittenDuration)
+{
+    for (int count : { 3, 5, 6 }) {
+        std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+        ASSERT_TRUE(score);
+        InputState& input = score->inputState();
+        input.setTrack(0);
+        input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+        input.setDuration(DurationType::V_EIGHTH);
+        input.setNoteEntryMode(true);
+        requestInputTuplet(input, count);
+        ASSERT_TRUE(input.cr()->isFullMeasureRest());
+
+        for (int i = 0; i < count; ++i) {
+            NoteInputParams params;
+            ASSERT_TRUE(score->resolveNoteInputParams(i, false, params));
+            score->startCmd(TranslatableString::untranslatable("Enter tuplet note"));
+            score->cmdAddPitch(params, false, false);
+            score->endCmd();
+        }
+        EXPECT_EQ(input.tick(), count == 3 ? Fraction(1, 4) : Fraction(1, 2));
+        EXPECT_EQ(input.tupletInput().count, 0);
+        ChordRest* first = score->findCR(Fraction(0, 1), 0);
+        ASSERT_TRUE(first && first->tuplet());
+        EXPECT_EQ(first->tuplet()->ratio().numerator(), count);
+        EXPECT_EQ(first->durationType().type(), DurationType::V_EIGHTH);
+        ASSERT_TRUE(input.cr());
+        EXPECT_FALSE(input.cr()->tuplet());
+    }
+}
+
+TEST_F(Engraving_NoteTests, cancelTupletBeforeAndDuringInput)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+    ASSERT_TRUE(score);
+    InputState& input = score->inputState();
+    input.setTrack(0);
+    input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+    input.setDuration(DurationType::V_QUARTER);
+    input.setNoteEntryMode(true);
+    requestInputTuplet(input, 3);
+    input.cancelTupletInput();
+    ASSERT_TRUE(input.cr()->isFullMeasureRest());
+
+    requestInputTuplet(input, 3);
+    requestInputTuplet(input, 3);
+    score->startCmd(TranslatableString::untranslatable("Enter quarter triplet"));
+    score->enterRest(input.duration());
+    input.cancelTupletInput();
+    EXPECT_TRUE(score->addMidiPitch(60, false, false));
+    EXPECT_TRUE(score->addMidiPitch(62, false, false));
+    score->endCmd();
+    EXPECT_EQ(input.tick(), Fraction(1, 2));
+    EXPECT_FALSE(input.tupletInput().waiting);
+    EXPECT_TRUE(input.noteEntryMode());
+    score->undoRedo(true, nullptr);
+    ASSERT_TRUE(score->findCR(Fraction(0, 1), 0)->isFullMeasureRest());
+}
+
+TEST_F(Engraving_NoteTests, continuousTupletMidiAndRest)
+{
+    std::unique_ptr<MasterScore> score(ScoreRW::readScore(NOTE_DATA_DIR + u"empty.mscx"));
+    ASSERT_TRUE(score);
+    InputState& input = score->inputState();
+    input.setTrack(0);
+    input.setSegment(score->tick2segment(Fraction(0, 1), false, SegmentType::ChordRest));
+    input.setDuration(DurationType::V_EIGHTH);
+    input.setNoteEntryMode(true);
+    requestInputTuplet(input, 3);
+    requestInputTuplet(input, 3);
+    ASSERT_TRUE(input.cr()->isFullMeasureRest());
+
+    for (int i = 0; i < 12; ++i) {
+        score->startCmd(TranslatableString::untranslatable("Enter MIDI triplet"));
+        if (i == 3) {
+            score->enterRest(input.duration());
+        } else {
+            EXPECT_TRUE(score->addMidiPitch(60, false, false, true));
+            if (i == 2) {
+                EXPECT_TRUE(score->addMidiPitch(64, true, false, true));
+            }
+        }
+        score->endCmd();
+        EXPECT_TRUE(input.tupletInput().continuous);
+        EXPECT_EQ(input.tupletInput().waiting, i % 3 == 2);
+    }
+    EXPECT_EQ(input.tick(), Fraction(1, 1));
+    ASSERT_TRUE(input.cr() && input.cr()->isFullMeasureRest());
+    input.cancelTupletInput();
+    EXPECT_TRUE(input.noteEntryMode());
+    score->startCmd(TranslatableString::untranslatable("Enter regular note"));
+    Note* next = score->addMidiPitch(62, false, false);
+    score->endCmd();
+    ASSERT_TRUE(next);
+    EXPECT_FALSE(next->chord()->tuplet());
+    EXPECT_EQ(input.tick(), Fraction(9, 8));
 }
 
 TEST_F(Engraving_NoteTests, stepTimeTieIntoFirstTripletRest)

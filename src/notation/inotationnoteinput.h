@@ -51,6 +51,7 @@ public:
     virtual muse::Ret putNote(const muse::PointF& pos, bool replace, bool insert) = 0;
     virtual void removeNote(const muse::PointF& pos) = 0;
 
+    virtual void cancelTupletInput() = 0;
     virtual void addTuplet(const TupletOptions& options) = 0;
 
     virtual void doubleNoteInputDuration() = 0;

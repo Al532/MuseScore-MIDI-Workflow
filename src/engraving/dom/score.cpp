@@ -3326,6 +3326,12 @@ void Score::padToggle(Pad p, bool toggleForSelectionOnly)
                     break;
                 }
 
+                if (m_is.tupletInput().waiting) {
+                    expandVoice();
+                    if (!prepareInputTuplet()) {
+                        return;
+                    }
+                }
                 if (m_is.rest()) {
                     // Enter a rest
                     setNoteRest(m_is.segment(), m_is.track(), NoteVal(), m_is.duration().fraction());

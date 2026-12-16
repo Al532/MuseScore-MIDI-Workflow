@@ -40,6 +40,7 @@ class NoteInputBarModel : public muse::uicomponents::AbstractMenuModel, public Q
     QML_ELEMENT;
 
     Q_PROPERTY(bool isInputAllowed READ isInputAllowed NOTIFY isInputAllowedChanged)
+    Q_PROPERTY(QString tupletLabel READ tupletLabel NOTIFY tupletLabelChanged)
 
     muse::GlobalInject<muse::ui::IUiConfiguration> uiConfiguration;
     muse::ContextInject<context::IGlobalContext> context = { this };
@@ -52,9 +53,11 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
     bool isInputAllowed() const;
+    QString tupletLabel() const;
 
 signals:
     void isInputAllowedChanged();
+    void tupletLabelChanged();
 
 private:
     enum NoteInputRoles {

@@ -387,6 +387,15 @@ Segment* InputState::nextInputPos() const
     return 0;
 }
 
+void InputState::requestTuplet(int count, TupletNumberType numberType, TupletBracketType bracketType)
+{
+    if (!noteEntryMode() || count < 2 || count > 9) {
+        return;
+    }
+    const bool repeat = m_tupletInput.waiting && m_tupletInput.count == count;
+    m_tupletInput = { count, repeat, true, numberType, bracketType };
+}
+
 //---------------------------------------------------------
 //   moveToNextInputPos
 //   TODO: special case: note is first note of tie: goto to last note of tie
@@ -394,7 +403,20 @@ Segment* InputState::nextInputPos() const
 
 void InputState::moveToNextInputPos()
 {
-    Segment* s   = nextInputPos();
+    Segment* s = nextInputPos();
+    if (m_tupletInput.count && !m_tupletInput.waiting) {
+        const Tuplet* group = cr() ? cr()->tuplet() : nullptr;
+        if (!s || !group) {
+            cancelTupletInput();
+        } else if (s->tick() >= group->endTick()) {
+            const ChordRest* next = s->cr(m_track);
+            if (m_tupletInput.continuous && (!next || !next->tuplet())) {
+                m_tupletInput.waiting = true;
+            } else {
+                cancelTupletInput();
+            }
+        }
+    }
     m_lastSegment = m_segment;
     if (s) {
         m_segment = s;

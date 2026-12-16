@@ -124,7 +124,9 @@ Item {
             accentButton: (Boolean(item) && item.checked) || menuLoader.isMenuOpened
             transparent: !accentButton
 
-            icon: Boolean(item) ? item.icon : IconCode.NONE
+            readonly property string tupletLabel: item && item.id === "tuplet" ? noteInputModel.tupletLabel : ""
+            icon: Boolean(item) && !tupletLabel.length ? item.icon : IconCode.NONE
+            text: tupletLabel
             iconFont: ui.theme.toolbarIconsFont
 
             toolTipTitle: Boolean(item) ? item.title : ""

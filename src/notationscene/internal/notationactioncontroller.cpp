@@ -765,7 +765,11 @@ void NotationActionController::resetState()
     }
 
     if (noteInput->isNoteInputMode()) {
-        toggleNoteInput();
+        if (noteInput->state().tupletInput().count) {
+            noteInput->cancelTupletInput();
+        } else {
+            toggleNoteInput();
+        }
         return;
     }
 
@@ -1049,7 +1053,8 @@ void NotationActionController::putTuplet(const TupletOptions& options)
         return;
     }
 
-    if (!interaction->canAddTupletToSelectedChordRests()) {
+    // A preset in step input is sized by the next note, not the selection.
+    if ((!noteInput->isNoteInputMode() || !options.autoBaseLen) && !interaction->canAddTupletToSelectedChordRests()) {
         interactive()->error(muse::trc("notation", "Cannot create tuplet"), muse::trc("notation", "Note value is too short"));
         return;
     }

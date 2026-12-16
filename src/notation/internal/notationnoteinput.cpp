@@ -425,6 +425,7 @@ void NotationNoteInput::setNoteInputMethod(NoteInputMethod method)
         return;
     }
 
+    is.cancelTupletInput();
     is.setNoteEntryMethod(method);
     if (shouldSetupInputNote()) {
         setupInputNote();
@@ -697,11 +698,26 @@ void NotationNoteInput::setCurrentTrack(track_idx_t trackIndex)
     notifyAboutStateChanged();
 }
 
+void NotationNoteInput::cancelTupletInput()
+{
+    score()->inputState().cancelTupletInput();
+    notifyAboutStateChanged();
+}
+
 void NotationNoteInput::addTuplet(const TupletOptions& options)
 {
     TRACEFUNC;
 
-    const mu::engraving::InputState& inputState = score()->inputState();
+    NoteInputState& inputState = score()->inputState();
+    if (options.autoBaseLen && (inputState.usingNoteEntryMethod(NoteInputMethod::BY_NOTE_NAME)
+                                || inputState.usingNoteEntryMethod(NoteInputMethod::BY_DURATION)
+                                || inputState.usingNoteEntryMethod(NoteInputMethod::RHYTHM))) {
+        inputState.requestTuplet(options.ratio.numerator(), options.numberType, options.bracketType);
+        notifyAboutStateChanged();
+        return;
+    }
+
+    inputState.cancelTupletInput();
 
     startEdit(TranslatableString("undoableAction", "Add tuplet"));
     score()->expandVoice();

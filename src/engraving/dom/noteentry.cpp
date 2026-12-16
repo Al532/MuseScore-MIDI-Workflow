@@ -212,6 +212,9 @@ Note* Score::addPitch(NoteVal& nval, bool addFlag, InputState* externalInputStat
         MeasureRepeat* mr = measure->measureRepeatElement(track2staff(track));
         deleteItem(mr); // resets any measures related to mr
     }
+    if (!externalInputState && !prepareInputTuplet()) {
+        return nullptr;
+    }
     Fraction duration;
     if (is.usingNoteEntryMethod(NoteEntryMethod::REALTIME_AUTO) || is.usingNoteEntryMethod(NoteEntryMethod::REALTIME_MANUAL)) {
         // FIXME: truncate duration at barline in real-time modes.
@@ -432,6 +435,9 @@ Ret Score::putNote(const Position& p, bool replace)
         handleOverlappingChordRest(m_is);
     }
 
+    if (!prepareInputTuplet()) {
+        return make_ret(Ret::Code::UnknownError);
+    }
     ChordRest* cr = m_is.cr();
 
     auto checkTied = [&]() {
