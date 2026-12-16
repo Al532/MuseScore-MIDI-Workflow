@@ -686,7 +686,7 @@ std::vector<Spelling> alternatives(const Event& event, const Settings& settings,
     }
     std::vector<Spelling> result;
     for (Choice& c : layer.choices) {
-        if (c.cost.changes && c.cost.span <= minSpan + 3) {
+        if (c.cost.changes && c.cost.span <= minSpan + 8) {
             result.push_back(std::move(c.tpcs));
         }
     }
