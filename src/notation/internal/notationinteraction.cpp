@@ -253,6 +253,7 @@ NotationInteraction::NotationInteraction(Notation* notation, INotationUndoStackP
     });
 
     m_undoStack->stackChanged().onNotify(this, [this]() {
+        cancelVoiceSplit();
         notifyAboutSelectionChangedIfNeed();
         notifyAboutNoteInputStateChanged();
     });
@@ -376,6 +377,7 @@ void NotationInteraction::notifyAboutSelectionChangedIfNeed()
 
     score()->setSelectionChanged(false);
 
+    cancelVoiceSplit();
     m_selectionChanged.notify();
 }
 
@@ -6093,6 +6095,67 @@ void NotationInteraction::addFret(int fretIndex)
     startEdit(TranslatableString("undoableAction", "Enter note at fret %1").arg(fretIndex));
     score()->cmdAddFret(fretIndex);
     apply();
+}
+
+bool NotationInteraction::splittingVoices() const
+{
+    return score() && score()->splittingVoices();
+}
+
+muse::async::Notification NotationInteraction::voiceSplitChanged() const
+{
+    return m_voiceSplitChanged;
+}
+
+void NotationInteraction::beginVoiceSplit()
+{
+    if (splittingVoices() || !score() || m_undoStack->isLocked()) {
+        return;
+    }
+    if (!score()->beginVoiceSplit()) {
+        interactive()->info(muse::trc("notation", "Split into two voices"),
+                            muse::trc("notation", "Select a continuous passage in voice 1 on one staff. Start with two notes together. Use single notes or pairs, without rests, ties, grace notes or tuplets. Leave the other voices empty."));
+        return;
+    }
+    m_voiceSplitChanged.notify();
+}
+
+void NotationInteraction::toggleSplitVoice(const muse::PointF& pos)
+{
+    if (!splittingVoices()) {
+        return;
+    }
+    auto hits = hitElements(pos, 1.0);
+    for (auto it = hits.rbegin(); it != hits.rend(); ++it) {
+        if ((*it)->isNote() && score()->toggleSplitVoice(toNote(*it))) {
+            notifyAboutNotationChanged();
+            return;
+        }
+    }
+}
+
+void NotationInteraction::cancelVoiceSplit()
+{
+    if (splittingVoices()) {
+        score()->cancelVoiceSplit();
+        m_voiceSplitChanged.notify();
+    }
+}
+
+void NotationInteraction::finishVoiceSplit(bool extend)
+{
+    if (!splittingVoices() || m_undoStack->isLocked()) {
+        return;
+    }
+    startEdit(TranslatableString("undoableAction", "Split into two voices"));
+    if (score()->commitVoiceSplit(extend)) {
+        apply();
+    } else {
+        rollback();
+        interactive()->info(muse::trc("notation", "Split into two voices"),
+                            muse::trc("notation", "Could not move all notes to voice 2. The split was canceled."));
+    }
+    m_voiceSplitChanged.notify();
 }
 
 void NotationInteraction::changeSelectedElementsVoice(voice_idx_t voiceIndex)

@@ -151,6 +151,7 @@ target_sources(engraving PRIVATE
     editing/edittremolo.h
     editing/editvoicing.cpp
     editing/editvoicing.h
+    editing/voicesplit.h
     editing/inserttime.cpp
     editing/inserttime.h
     editing/elementeditdata.h

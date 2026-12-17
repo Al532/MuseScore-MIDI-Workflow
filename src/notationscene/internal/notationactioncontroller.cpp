@@ -328,6 +328,7 @@ void NotationActionController::init()
     registerAction("load-style", &Controller::loadStyle);
     registerAction("save-style", &Controller::saveStyle);
 
+    registerAction("split-voices", &Interaction::beginVoiceSplit);
     registerAction("voice-x12", &Interaction::swapVoices, 0, 1);
     registerAction("voice-x13", &Interaction::swapVoices, 0, 2);
     registerAction("voice-x14", &Interaction::swapVoices, 0, 3);
@@ -643,6 +644,15 @@ bool NotationActionController::canReceiveAction(const ActionCode& code) const
         return false;
     }
 
+    auto interaction = currentNotationInteraction();
+    if (interaction && interaction->splittingVoices()) {
+        return code == "action://notation/cancel" || code.rfind("zoom", 0) == 0
+               || code.rfind("scr-", 0) == 0 || code.rfind("page-", 0) == 0;
+    }
+    if (code == "split-voices") {
+        return interaction && interaction->selection()->isRange() && !interaction->noteInput()->isNoteInputMode();
+    }
+
     if (code == UNDO_ACTION_CODE) {
         return canUndo();
     }
@@ -753,6 +763,11 @@ muse::async::Notification NotationActionController::currentNotationStyleChanged(
 
 void NotationActionController::resetState()
 {
+    auto splitInteraction = currentNotationInteraction();
+    if (splitInteraction && splitInteraction->splittingVoices()) {
+        splitInteraction->cancelVoiceSplit();
+        return;
+    }
     TRACEFUNC;
 
     if (playbackController()->isPlaying()) {

@@ -145,7 +145,7 @@ void NotationMidiInput::doProcessEvents()
         m_processTimer.stop();
     };
 
-    if (m_eventsQueue.empty()) {
+    if (m_eventsQueue.empty() || m_notationInteraction->splittingVoices()) {
         return;
     }
 

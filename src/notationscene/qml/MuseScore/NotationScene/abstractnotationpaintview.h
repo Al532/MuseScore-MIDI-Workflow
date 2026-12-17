@@ -68,6 +68,7 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
 
     Q_PROPERTY(bool isMainView READ isMainView WRITE setIsMainView NOTIFY isMainViewChanged)
 
+    Q_PROPERTY(int voiceSplitStep READ voiceSplitStep NOTIFY voiceSplitStepChanged)
     Q_PROPERTY(bool readOnly READ readonly WRITE setReadonly NOTIFY readonlyChanged)
 
     muse::GlobalInject<INotationConfiguration> notationConfiguration;
@@ -84,6 +85,12 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
 public:
     explicit AbstractNotationPaintView(QQuickItem* parent = nullptr);
     ~AbstractNotationPaintView() override;
+
+    int voiceSplitStep() const { return m_voiceSplitStep; }
+    Q_INVOKABLE QColor splitVoiceColor(int voice) const;
+    Q_INVOKABLE void reviewVoiceSplit(bool chooseDuration);
+    Q_INVOKABLE void finishVoiceSplit(bool extend);
+    Q_INVOKABLE void cancelVoiceSplit();
 
     Q_INVOKABLE void load();
 
@@ -179,6 +186,7 @@ signals:
 
     void isMainViewChanged(bool isMainView);
 
+    void voiceSplitStepChanged();
     void readonlyChanged();
 
 protected:
@@ -293,6 +301,7 @@ private:
     qreal m_previousVerticalScrollPosition = 0;
     qreal m_previousHorizontalScrollPosition = 0;
 
+    int m_voiceSplitStep = 0;
     bool m_readonly = false;
     bool m_publishMode = false;
     int m_lastAcceptedKey = -1;

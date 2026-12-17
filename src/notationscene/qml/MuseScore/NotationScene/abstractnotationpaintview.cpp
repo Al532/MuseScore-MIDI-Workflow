@@ -72,6 +72,8 @@ AbstractNotationPaintView::AbstractNotationPaintView(QQuickItem* parent)
 AbstractNotationPaintView::~AbstractNotationPaintView()
 {
     if (m_notation && isMainView()) {
+        m_notation->interaction()->voiceSplitChanged().disconnect(this);
+        m_notation->interaction()->cancelVoiceSplit();
         m_notation->accessibility()->setMapToScreenFunc(nullptr);
         m_notation->interaction()->setGetViewRectFunc(nullptr);
     }
@@ -267,6 +269,17 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
 
     INotationInteractionPtr interaction = notationInteraction();
 
+    if (isMainView() && !readonly() && !publishMode()) {
+        interaction->voiceSplitChanged().onNotify(this, [this]() {
+            m_voiceSplitStep = notationInteraction() && notationInteraction()->splittingVoices() ? 1 : 0;
+            emit voiceSplitStepChanged();
+            scheduleRedraw();
+            if (m_voiceSplitStep) {
+                forceFocusIn();
+            }
+        });
+    }
+
     interaction->noteInput()->stateChanged().onNotify(this, [this]() {
         onNoteInputStateChanged();
     });
@@ -371,6 +384,12 @@ void AbstractNotationPaintView::onUnloadNotation(INotationPtr)
 {
     m_notation->notationChanged().disconnect(this);
     INotationInteractionPtr interaction = m_notation->interaction();
+    interaction->voiceSplitChanged().disconnect(this);
+    if (m_voiceSplitStep) {
+        interaction->cancelVoiceSplit();
+        m_voiceSplitStep = 0;
+        emit voiceSplitStepChanged();
+    }
     interaction->noteInput()->stateChanged().disconnect(this);
     interaction->noteInput()->noteInputStarted().disconnect(this);
     interaction->selectionChanged().disconnect(this);
@@ -1242,6 +1261,39 @@ void AbstractNotationPaintView::onElementPopupIsOpenChanged(const PopupModelType
     m_currentElementPopupType = popupType;
 }
 
+QColor AbstractNotationPaintView::splitVoiceColor(int voice) const
+{
+    return notationConfiguration()->selectionColor(voice == 1 ? 1 : 0);
+}
+
+void AbstractNotationPaintView::reviewVoiceSplit(bool chooseDuration)
+{
+    if (m_voiceSplitStep) {
+        m_voiceSplitStep = chooseDuration ? 2 : 1;
+        emit voiceSplitStepChanged();
+        forceFocusIn();
+    }
+}
+
+void AbstractNotationPaintView::finishVoiceSplit(bool extend)
+{
+    if (m_voiceSplitStep == 2) {
+        if (playbackController()->isPlaying()) {
+            playbackController()->reset();
+        }
+        notationInteraction()->finishVoiceSplit(extend);
+        forceFocusIn();
+    }
+}
+
+void AbstractNotationPaintView::cancelVoiceSplit()
+{
+    if (m_voiceSplitStep) {
+        notationInteraction()->cancelVoiceSplit();
+        forceFocusIn();
+    }
+}
+
 void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
 {
     TRACEFUNC;
@@ -1329,6 +1381,44 @@ bool AbstractNotationPaintView::event(QEvent* event)
 
     QEvent::Type eventType = event->type();
     auto keyEvent = dynamic_cast<QKeyEvent*>(event);
+
+    if (m_voiceSplitStep) {
+        switch (eventType) {
+        case QEvent::MouseButtonPress: {
+            auto mouse = static_cast<QMouseEvent*>(event);
+            forceFocusIn();
+            if (m_voiceSplitStep == 1 && mouse->button() == Qt::LeftButton) {
+                notationInteraction()->toggleSplitVoice(toLogical(mouse->position()));
+            }
+            return true;
+        }
+        case QEvent::ShortcutOverride:
+            if (keyEvent->key() == Qt::Key_Escape) {
+                event->accept();
+                return true;
+            }
+            break;
+        case QEvent::KeyPress:
+            if (keyEvent->key() == Qt::Key_Escape) {
+                cancelVoiceSplit();
+            }
+            return true;
+        case QEvent::KeyRelease:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::MouseMove:
+        case QEvent::MouseButtonRelease:
+        case QEvent::HoverMove:
+        case QEvent::ContextMenu:
+        case QEvent::InputMethod:
+        case QEvent::DragEnter:
+        case QEvent::DragMove:
+        case QEvent::Drop:
+            event->ignore();
+            return true;
+        default:
+            break;
+        }
+    }
 
     bool isContextMenuEvent = ((eventType == QEvent::ShortcutOverride && keyEvent->key() == Qt::Key_Menu)
                                || eventType == QEvent::Type::ContextMenu) && hasFocus();

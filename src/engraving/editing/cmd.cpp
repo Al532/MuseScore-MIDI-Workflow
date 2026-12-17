@@ -29,6 +29,7 @@
 #include <set>
 
 #include "translation.h"
+#include "voicesplit.h"
 
 #include "infrastructure/messagebox.h"
 #include "style/style.h"
@@ -3395,6 +3396,159 @@ void Score::cmdIncDecDuration(int nSteps, bool stepDotted)
     }
 }
 
+bool Score::beginVoiceSplit()
+{
+    const Selection& sel = selection();
+    if (splittingVoices() || !sel.isRange() || sel.staffEnd() != sel.staffStart() + 1) {
+        return false;
+    }
+
+    const track_idx_t track = sel.staffStart() * VOICES;
+    if (!selectionFilter().canSelectVoice(track) || !selectionFilter().canSelectVoice(track + 1)) {
+        return false;
+    }
+    // A held note can start before the selection, on a segment we will not visit.
+    for (track_idx_t t = track + 1; t < track + VOICES; ++t) {
+        const ChordRest* prior = findCR(sel.tickStart(), t);
+        if (prior && prior->endTick() > sel.tickStart() && (!prior->isRest() || prior->tuplet())) {
+            return false;
+        }
+    }
+    std::vector<Chord*> chords;
+    std::vector<voicesplit::Attack> attacks;
+    Fraction tick = sel.tickStart();
+    const Fraction end = sel.tickEnd();
+    size_t count = 0;
+    for (Segment* s = sel.startSegment(); s && s->tick() < end; s = s->next1()) {
+        if (!s->isChordRestType()) {
+            continue;
+        }
+        for (track_idx_t t = track + 1; t < track + VOICES; ++t) {
+            EngravingItem* other = s->element(t);
+            if (other && (!other->isRest() || toRest(other)->tuplet())) {
+                return false;
+            }
+        }
+        EngravingItem* item = s->element(track);
+        if (!item) {
+            continue;
+        }
+        if (!item->isChord() || s->tick() != tick) {
+            return false;
+        }
+        Chord* chord = toChord(item);
+        if (chord->tuplet() || chord->tremoloTwoChord() || !chord->graceNotes().empty()
+            || chord->notes().empty() || chord->notes().size() > 2) {
+            return false;
+        }
+        for (Note* n : chord->notes()) {
+            if (n->tieBack() || n->tieFor() || !n->selected()) {
+                return false;
+            }
+        }
+        const bool dyad = chord->notes().size() == 2;
+        if ((!dyad && chords.empty()) || (dyad && chord->upNote()->pitch() <= chord->downNote()->pitch())) {
+            return false;
+        }
+        chords.push_back(chord);
+        attacks.push_back({ chord->upNote()->pitch(), dyad ? chord->downNote()->pitch() : voicesplit::MISSING });
+        tick = chord->endTick();
+        count += chord->notes().size();
+    }
+    if (chords.empty() || tick != end || sel.noteList().size() != count) {
+        return false;
+    }
+
+    auto voices = voicesplit::assign(attacks);
+    for (size_t i = 0; i < chords.size(); ++i) {
+        Chord* chord = chords[i];
+        m_splitPreview[chord->upNote()] = voices[i] == 1;
+        if (chord->notes().size() == 2) {
+            m_splitPreview[chord->downNote()] = true;
+        }
+    }
+    return true;
+}
+
+bool Score::previewLowerVoice(const Note* note) const
+{
+    auto it = m_splitPreview.find(note);
+    return it != m_splitPreview.end() && it->second;
+}
+
+bool Score::toggleSplitVoice(Note* note)
+{
+    if (!m_splitPreview.count(note)) {
+        return false;
+    }
+    // A dyad must retain one note per voice.
+    for (Note* n : note->chord()->notes()) {
+        bool& lower = m_splitPreview.at(n);
+        lower = !lower;
+    }
+    return true;
+}
+
+bool Score::commitVoiceSplit(bool extend)
+{
+    decltype(m_splitPreview) preview;
+    preview.swap(m_splitPreview);
+    const auto notes = selection().noteList();
+    if (!selection().isRange() || notes.empty() || notes.size() != preview.size()) {
+        return false;
+    }
+    const Fraction start = selection().tickStart();
+    const Fraction end = selection().tickEnd();
+    const staff_idx_t staff = selection().staffStart();
+    std::vector<EngravingItem*> lower;
+    for (Note* n : notes) {
+        auto it = preview.find(n);
+        if (it == preview.end()) {
+            return false;
+        }
+        if (it->second) {
+            lower.push_back(n);
+        }
+    }
+
+    deselectAll();
+    select(lower, SelectType::ADD, staff);
+    changeSelectedElementsVoice(1);
+    // The native move can skip incompatible destinations in linked parts.
+    const auto moved = selection().noteList();
+    bool ok = moved.size() == lower.size()
+              && std::all_of(moved.begin(), moved.end(), [](Note* n) { return n->voice() == 1; });
+    deselectAll();
+    selection().setRangeTicks(start, end, staff, staff + 1);
+    selection().updateSelectedElements();
+    if (!selection().isRange() || selection().tickStart() != start || selection().tickEnd() != end) {
+        return false;
+    }
+    if (!ok || !extend) {
+        return ok;
+    }
+
+    cmdExtendToNextNote();
+    // A continuous split must fill both voices exactly. Roll back the whole
+    // command if a gap, e.g. in a linked part, could not be filled.
+    const track_idx_t firstTrack = staff * VOICES;
+    for (track_idx_t track = firstTrack; track < firstTrack + 2; ++track) {
+        Fraction cursor = start;
+        ChordRest* cr = findCR(start, track);
+        while (cursor < end) {
+            if (!cr || !cr->isChord() || cr->tick() != cursor || cr->endTick() <= cursor) {
+                return false;
+            }
+            cursor = cr->endTick();
+            cr = nextChordRest(cr);
+        }
+        if (cursor != end) {
+            return false;
+        }
+    }
+    return true;
+}
+
 //---------------------------------------------------------
 //   extendToNextNote
 //---------------------------------------------------------
@@ -3402,17 +3556,23 @@ void Score::cmdIncDecDuration(int nSteps, bool stepDotted)
 void Score::cmdExtendToNextNote()
 {
     const Fraction startTick = selection().tickStart();
-    Fraction endTick = selection().tickEnd();
+    const Fraction endTick = selection().tickEnd();
     const staff_idx_t startStaff = selection().staffStart();
     const staff_idx_t endStaff = selection().staffEnd();
 
     std::vector<EngravingItem*> toSelect;
     const bool wasRangeSelection = selection().isRange();
+    const Fraction limit = wasRangeSelection ? endTick : this->endTick();
     const std::vector<Note*> initialSelection = selection().noteList();
 
-    for (ChordRest* cr : getSelectedChordRests()) {
+    // Consuming a rest can remove it from the score before the next iteration.
+    auto chords = getSelectedChordRests();
+    for (auto it = chords.begin(); it != chords.end(); ) {
+        it = (*it)->isChord() ? std::next(it) : chords.erase(it);
+    }
+    for (ChordRest* cr : chords) {
         ChordRest* ncr = nextChordRest(cr);
-        if (cr->isRest() || cr->isGrace() || cr->endTick() == this->endTick() || (ncr && ncr->isChord() && cr->endTick() == ncr->tick())) {
+        if (cr->isGrace() || cr->endTick() >= limit || (ncr && ncr->isChord() && cr->endTick() == ncr->tick())) {
             continue;
         }
         std::vector<Note*> chordNotes = toChord(cr)->notes();
@@ -3426,9 +3586,13 @@ void Score::cmdExtendToNextNote()
                 }
             }
         }
-        bool allNotesSelected = chordNotes.size() == selectedChordNotes.size() ? true : false;
+        if (selectedChordNotes.empty()) {
+            continue;
+        }
+        bool allNotesSelected = chordNotes.size() == selectedChordNotes.size();
 
-        while (cr->endTick() != this->endTick()) { // not at end of score
+        while (cr->endTick() < limit) {
+            const Fraction before = cr->endTick();
             if (ncr && cr->endTick() == ncr->tick() && ncr->isChord()) {
                 break;
             }
@@ -3443,15 +3607,31 @@ void Score::cmdExtendToNextNote()
                 if (!m_is.cr()) {
                     expandVoice();
                 }
-                m_is.setDuration(m_is.cr()->durationType());
+                ChordRest* target = m_is.cr();
+                if (!target || target->tick() != before || !target->isRest()) {
+                    break;
+                }
+                if (target->endTick() > limit) {
+                    const Fraction available = target->ticks() * (limit - before) / target->actualTicks();
+                    auto durations = toDurationList(available, true);
+                    if (durations.empty()) {
+                        break;
+                    }
+                    m_is.setDuration(durations.front());
+                } else {
+                    m_is.setDuration(target->durationType());
+                }
 
                 Note* nn = nullptr;
                 for (size_t i = 0; i < notesToExtend.size(); i++) {
                     Note* note = notesToExtend[i];
                     NoteVal nval(note->noteVal());
                     nn = addPitch(nval, i != 0);
+                    if (!nn) {
+                        break;
+                    }
 
-                    Tie* tie =  Factory::createTie(note);
+                    Tie* tie = Factory::createTie(note);
                     tie->setStartNote(note);
                     tie->setTrack(note->track());
                     tie->setTick(note->chord()->segment()->tick());
@@ -3459,18 +3639,31 @@ void Score::cmdExtendToNextNote()
                     tie->setTicks(nn->chord()->segment()->tick() - note->chord()->segment()->tick());
                     undoAddElement(tie);
                 }
-                cr = toChordRest(nn->chord());
+                if (!nn) {
+                    break;
+                }
+                cr = nn->chord();
                 toSelect.push_back(cr);
             } else {
-                Fraction newDur = cr->ticks() + ncr->ticks();
+                Fraction extra = ncr->ticks();
+                if (ncr->endTick() > limit) {
+                    extra = extra * (limit - before) / ncr->actualTicks();
+                }
+                Fraction newDur = cr->ticks() + extra;
                 changeCRlen(cr, newDur);
-                while (toChord(cr)->notes()[0]->tieFor()) {
-                    cr = nextChordRest(cr);
+                while (cr->endTick() < limit && toChord(cr)->notes()[0]->tieFor()) {
+                    ChordRest* next = nextChordRest(cr);
+                    if (!next || !next->isChord() || next->tick() != cr->endTick()) {
+                        break;
+                    }
+                    cr = next;
                     toSelect.push_back(cr);
                 }
             }
             ncr = nextChordRest(cr);
-            endTick = cr->endTick() >= endTick ? cr->endTick() : endTick;
+            if (cr->endTick() <= before) {
+                break;
+            }
         }
     }
 

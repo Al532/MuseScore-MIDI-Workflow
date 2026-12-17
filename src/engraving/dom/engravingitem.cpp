@@ -673,6 +673,9 @@ Color EngravingItem::curColor(bool isVisible, Color normalColor, const rendering
 
     bool marked = false;
     if (isNote()) {
+        if (selected() && score() && score()->splittingVoices() && score()->previewLowerVoice(toNote(this))) {
+            return configuration()->selectionColor(1, isVisible, isUnlinkedFromMaster());
+        }
         marked = toNote(this)->mark();
     }
 

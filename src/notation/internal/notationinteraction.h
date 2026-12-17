@@ -245,6 +245,12 @@ public:
     void swapVoices(voice_idx_t voiceIndex1, voice_idx_t voiceIndex2) override;
     void addIntervalToSelectedNotes(int interval) override;
     void addFret(int fretIndex) override;
+    void beginVoiceSplit() override;
+    bool splittingVoices() const override;
+    void toggleSplitVoice(const muse::PointF& pos) override;
+    void finishVoiceSplit(bool extend) override;
+    void cancelVoiceSplit() override;
+    muse::async::Notification voiceSplitChanged() const override;
     void changeSelectedElementsVoice(voice_idx_t voiceIndex) override;
     void changeSelectedElementsVoiceAssignment(VoiceAssignment voiceAssignment) override;
     void addAnchoredLineToSelectedNotes() override;
@@ -529,6 +535,7 @@ private:
     muse::async::Channel</*visible*/ bool> m_shadowNoteChanged;
 
     std::shared_ptr<NotationSelection> m_selection = nullptr;
+    muse::async::Notification m_voiceSplitChanged;
     muse::async::Notification m_selectionChanged;
 
     std::shared_ptr<NotationSelectionFilter> m_selectionFilter = nullptr;

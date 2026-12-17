@@ -28,6 +28,7 @@
 */
 
 #include <set>
+#include <unordered_map>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -424,6 +425,12 @@ public:
     void cmdDecDurationDotted() { cmdIncDecDuration(1, true); }
     void cmdIncDecDuration(int nSteps, bool stepDotted = false);
     void cmdExtendToNextNote();
+    bool beginVoiceSplit();
+    bool toggleSplitVoice(Note* note);
+    bool commitVoiceSplit(bool extend);
+    bool splittingVoices() const { return !m_splitPreview.empty(); }
+    void cancelVoiceSplit() { m_splitPreview.clear(); }
+    bool previewLowerVoice(const Note* note) const;
     void cmdToggleLayoutBreak(LayoutBreakType);
     void cmdAddMeasureRepeat(Measure*, int numMeasures, staff_idx_t staffIdx);
     bool makeMeasureRepeatGroup(Measure*, int numMeasures, staff_idx_t staffIdx);
@@ -1232,6 +1239,8 @@ private:
     std::map<String, String> m_metaTags;
 
     Selection m_selection;
+    // Transient only. Never change tracks or serialized colors while reviewing.
+    std::unordered_map<const Note*, bool> m_splitPreview;
     SelectionFilter m_selectionFilter;
     Audio* m_audio = nullptr;
     PlayMode m_playMode = PlayMode::SYNTHESIZER;

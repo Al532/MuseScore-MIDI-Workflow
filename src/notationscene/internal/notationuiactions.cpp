@@ -595,6 +595,12 @@ const UiActionList NotationUiActions::s_actions = {
              TranslatableString("action", "Measures per s&ystem…"),
              TranslatableString("action", "Measures per system")
              ),
+    UiAction("split-voices",
+             mu::context::UiCtxProjectOpened,
+             mu::context::CTX_NOTATION_OPENED,
+             TranslatableString("action", "Split into two voices…"),
+             TranslatableString("action", "Split into two voices")
+             ),
     UiAction("voice-x12",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_OPENED,
@@ -2791,6 +2797,10 @@ void NotationUiActions::init()
         const INotationInteractionPtr interaction = m_controller->currentNotationInteraction();
 
         if (interaction) {
+            interaction->voiceSplitChanged().onNotify(this, [this]() {
+                updateActionsEnabled(actionsList());
+            }, Asyncable::Mode::SetReplace);
+
             interaction->selectionChanged().onNotify(this, [this]() {
                 updateActionsEnabled(s_actions);
             }, Asyncable::Mode::SetReplace);

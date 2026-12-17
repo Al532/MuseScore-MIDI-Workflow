@@ -86,6 +86,81 @@ FocusScope {
 
         SeparatorLine { visible: tabPanel.visible }
 
+        ColumnLayout {
+            id: splitBar
+            visible: notationView.voiceSplitStep > 0
+            Layout.fillWidth: true
+            Layout.margins: 8
+            spacing: 6
+            readonly property bool reviewing: notationView.voiceSplitStep === 1
+
+            StyledTextLabel {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignLeft
+                wrapMode: Text.WordWrap
+                text: splitBar.reviewing
+                      ? qsTrc("notation", "1/2 · Check the voices. Click a single note to change its voice or a pair to swap voices.")
+                      : qsTrc("notation", "2/2 · Extend notes in each voice to the next note or the end of the selection?")
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Repeater {
+                    model: splitBar.reviewing ? 2 : 0
+
+                    Row {
+                        required property int index
+                        height: cancelSplitButton.height
+                        spacing: 4
+
+                        Rectangle {
+                            width: 12
+                            height: 12
+                            radius: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: notationView.splitVoiceColor(parent.index)
+                        }
+                        StyledTextLabel {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: parent.index + 1
+                        }
+                    }
+                }
+
+                FlatButton {
+                    id: cancelSplitButton
+                    text: qsTrc("global", "Cancel")
+                    onClicked: notationView.cancelVoiceSplit()
+                }
+
+                FlatButton {
+                    visible: !splitBar.reviewing
+                    text: qsTrc("global", "Back")
+                    onClicked: notationView.reviewVoiceSplit(false)
+                }
+
+                FlatButton {
+                    visible: !splitBar.reviewing
+                    text: qsTrc("notation", "Finish without extending")
+                    onClicked: notationView.finishVoiceSplit(false)
+                }
+
+                FlatButton {
+                    accentButton: true
+                    text: splitBar.reviewing ? qsTrc("global", "Next") : qsTrc("notation", "Extend and finish")
+                    onClicked: {
+                        if (splitBar.reviewing) {
+                            notationView.reviewVoiceSplit(true)
+                        } else {
+                            notationView.finishVoiceSplit(true)
+                        }
+                    }
+                }
+            }
+        }
+
         SplitView {
             id: splitView
 

@@ -5376,6 +5376,14 @@ suivies de tirets</translation>
 <context>
     <name>action</name>
     <message>
+        <source>Split into two voices…</source>
+        <translation>Séparer en deux voix…</translation>
+    </message>
+    <message>
+        <source>Split into two voices</source>
+        <translation>Séparer en deux voix</translation>
+    </message>
+    <message>
         <source>Change enharmonic spelling</source>
         <translation>Modifier l’enharmonie</translation>
     </message>
@@ -27113,6 +27121,34 @@ Si le problème persiste, suivez les étapes indiquées dans le lien de dépanna
 <context>
     <name>notation</name>
     <message>
+        <source>Split into two voices</source>
+        <translation>Séparer en deux voix</translation>
+    </message>
+    <message>
+        <source>Select a continuous passage in voice 1 on one staff. Start with two notes together. Use single notes or pairs, without rests, ties, grace notes or tuplets. Leave the other voices empty.</source>
+        <translation>Sélectionnez un passage continu dans la voix 1 d’une seule portée. Commencez par deux notes simultanées. Utilisez des notes seules ou par deux, sans silences, liaisons de prolongation, ornements ni nolets. Laissez les autres voix vides.</translation>
+    </message>
+    <message>
+        <source>Could not move all notes to voice 2. The split was canceled.</source>
+        <translation>Impossible de déplacer toutes les notes prévues vers la voix 2. La séparation a été annulée.</translation>
+    </message>
+    <message>
+        <source>1/2 · Check the voices. Click a single note to change its voice or a pair to swap voices.</source>
+        <translation>1/2 · Vérifiez la répartition. Cliquez sur une note seule pour changer sa voix ou sur une paire pour intervertir les voix.</translation>
+    </message>
+    <message>
+        <source>2/2 · Extend notes in each voice to the next note or the end of the selection?</source>
+        <translation>2/2 · Prolonger les notes de chaque voix jusqu’à la note suivante ou à la fin de la sélection ?</translation>
+    </message>
+    <message>
+        <source>Finish without extending</source>
+        <translation>Terminer sans prolonger</translation>
+    </message>
+    <message>
+        <source>Extend and finish</source>
+        <translation>Prolonger et terminer</translation>
+    </message>
+    <message>
         <source>Optimize each melody after exploding?</source>
         <translation>Optimiser chaque ligne mélodique après l’éclatement ?</translation>
     </message>
@@ -38475,6 +38511,10 @@ a échoué : %2</translation>
 </context>
 <context>
     <name>undoableAction</name>
+    <message>
+        <source>Split into two voices</source>
+        <translation>Séparer en deux voix</translation>
+    </message>
     <message>
         <location filename="../../src/braille/internal/notationbraille.cpp" line="712"/>
         <location filename="../../src/engraving/editing/edit.cpp" line="2065"/>

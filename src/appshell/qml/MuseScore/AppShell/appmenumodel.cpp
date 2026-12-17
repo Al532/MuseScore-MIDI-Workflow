@@ -391,6 +391,9 @@ void AppMenuModel::updateEnharmonicSpellingDescription()
 MenuItem* AppMenuModel::makeToolsMenu()
 {
     MenuItemList voicesItems {
+        makeMenuItem("split-voices"),
+        makeMenuItem("extend-to-next-note"),
+        makeSeparator(),
         makeMenuItem("voice-x12"),
         makeMenuItem("voice-x13"),
         makeMenuItem("voice-x14"),

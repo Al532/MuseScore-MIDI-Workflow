@@ -219,3 +219,67 @@ TEST_F(Engraving_VoiceSwitchingTests, voicesSwitchingGapRests)
 
     delete score;
 }
+
+TEST_F(Engraving_VoiceSwitchingTests, splitPreviewAndUndo)
+{
+    auto score = std::unique_ptr<MasterScore>(ScoreRW::readScore(VOICESWITCHING_DATA_DIR + "split.mscx"));
+    ASSERT_TRUE(score);
+    score->doLayout();
+    const Fraction start(0, 1);
+    const Fraction end(1, 2);
+    score->selection().setRangeTicks(start, end, 0, 1);
+    score->selection().updateSelectedElements();
+    ASSERT_TRUE(score->beginVoiceSplit());
+    Chord* dyad = toChord(score->findCR(start, 0));
+    EXPECT_TRUE(score->previewLowerVoice(dyad->downNote()));
+    EXPECT_TRUE(score->toggleSplitVoice(dyad->upNote()));
+    EXPECT_TRUE(score->previewLowerVoice(dyad->upNote()));
+    EXPECT_FALSE(score->previewLowerVoice(dyad->downNote()));
+    Note* single = toChord(score->findCR(Fraction(1, 4), 0))->upNote();
+    EXPECT_TRUE(score->toggleSplitVoice(single));
+    EXPECT_TRUE(score->previewLowerVoice(single));
+    score->cancelVoiceSplit();
+    EXPECT_FALSE(score->splittingVoices());
+    EXPECT_EQ(dyad->notes().size(), 2u);
+    EXPECT_EQ(single->voice(), 0u);
+
+    for (bool extend : { false, true }) {
+        ASSERT_TRUE(score->beginVoiceSplit());
+        score->startCmd(TranslatableString::untranslatable("Split"));
+        bool ok = score->commitVoiceSplit(extend);
+        score->endCmd(!ok);
+        ASSERT_TRUE(ok);
+        ChordRest* lower = score->findCR(start, 1);
+        ASSERT_TRUE(lower && lower->isChord());
+        EXPECT_EQ(toChord(lower)->upNote()->pitch(), 60);
+        EXPECT_EQ(lower->endTick(), extend ? end : Fraction(1, 4));
+        EXPECT_EQ(score->selection().tickEnd(), end);
+        EXPECT_EQ(toChord(score->findCR(end, 0))->upNote()->pitch(), 76);
+        score->undoRedo(true, nullptr);
+        EXPECT_EQ(toChord(score->findCR(start, 0))->notes().size(), 2u);
+        score->selection().setRangeTicks(start, end, 0, 1);
+        score->selection().updateSelectedElements();
+    }
+}
+
+TEST_F(Engraving_VoiceSwitchingTests, extendListBeyondLastSelectedAttack)
+{
+    auto score = std::unique_ptr<MasterScore>(ScoreRW::readScore(VOICESWITCHING_DATA_DIR + "split.mscx"));
+    ASSERT_TRUE(score);
+    score->doLayout();
+    const Fraction start(0, 1);
+    score->selection().setRangeTicks(start, Fraction(1, 2), 0, 1);
+    score->selection().updateSelectedElements();
+    ASSERT_TRUE(score->beginVoiceSplit());
+    score->startCmd(TranslatableString::untranslatable("Split"));
+    bool ok = score->commitVoiceSplit(false);
+    score->endCmd(!ok);
+    ASSERT_TRUE(ok);
+    score->deselectAll();
+    score->select(toChord(score->findCR(start, 1))->upNote());
+    score->select(toChord(score->findCR(Fraction(1, 4), 0))->upNote(), SelectType::ADD);
+    score->startCmd(TranslatableString::untranslatable("Extend"));
+    score->cmdExtendToNextNote();
+    score->endCmd();
+    EXPECT_EQ(score->findCR(start, 1)->endTick(), score->endTick());
+}

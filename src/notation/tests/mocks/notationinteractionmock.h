@@ -195,6 +195,12 @@ public:
     MOCK_METHOD(void, swapVoices, (voice_idx_t, voice_idx_t), (override));
     MOCK_METHOD(void, addIntervalToSelectedNotes, (int), (override));
     MOCK_METHOD(void, addFret, (int), (override));
+    MOCK_METHOD(void, beginVoiceSplit, (), (override));
+    MOCK_METHOD(bool, splittingVoices, (), (const, override));
+    MOCK_METHOD(void, toggleSplitVoice, (const muse::PointF& pos), (override));
+    MOCK_METHOD(void, finishVoiceSplit, (bool extend), (override));
+    MOCK_METHOD(void, cancelVoiceSplit, (), (override));
+    MOCK_METHOD(muse::async::Notification, voiceSplitChanged, (), (const, override));
     MOCK_METHOD(void, changeSelectedElementsVoice, (voice_idx_t), (override));
     MOCK_METHOD(void, changeSelectedElementsVoiceAssignment, (VoiceAssignment), (override));
     MOCK_METHOD(void, addAnchoredLineToSelectedNotes, (), (override));

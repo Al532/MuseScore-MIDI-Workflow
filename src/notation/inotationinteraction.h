@@ -236,6 +236,12 @@ public:
     virtual void swapVoices(voice_idx_t voiceIndex1, voice_idx_t voiceIndex2) = 0;
     virtual void addIntervalToSelectedNotes(int interval) = 0;
     virtual void addFret(int fretIndex) = 0;
+    virtual void beginVoiceSplit() = 0;
+    virtual bool splittingVoices() const = 0;
+    virtual void toggleSplitVoice(const muse::PointF& pos) = 0;
+    virtual void finishVoiceSplit(bool extend) = 0;
+    virtual void cancelVoiceSplit() = 0;
+    virtual muse::async::Notification voiceSplitChanged() const = 0;
     virtual void changeSelectedElementsVoice(voice_idx_t voiceIndex) = 0;
     virtual void changeSelectedElementsVoiceAssignment(VoiceAssignment voiceAssignment) = 0;
     virtual void addAnchoredLineToSelectedNotes() = 0;
